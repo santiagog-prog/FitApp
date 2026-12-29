@@ -1,0 +1,47 @@
+name: Mantener viva la base de FitApp
+
+# Va en la rama "main" (GitHub solo corre horarios desde la rama principal).
+# Hace consultas reales a la base cada día. Si no responde bien, falla
+# y GitHub avisa por correo al dueño del repositorio.
+on:
+  schedule:
+    - cron: "17 10,22 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: mantener-viva
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # GitHub apaga los horarios tras 60 días sin cambios en el código;
+      # volver a activarlo en cada corrida reinicia esa cuenta.
+      - name: Evitar que GitHub apague este aviso
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mantener-viva.yml/enable"
+
+      - name: Consultar la base
+        env:
+          URL: https://afzhkcuyocklhyiivdal.supabase.co
+          CLAVE: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmemhrY3V5b2NrbGh5aWl2ZGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzODU4NTIsImV4cCI6MjEwMDk2MTg1Mn0.HdyaeqCkMqpFxQALGC1PGIdXgfLVJ90gEZgcsMQtoLU  # clave pública, la misma de la app
+        run: |
+          bien=0
+          for i in 1 2 3 4 5; do
+            codigo=$(curl -s -m 30 -o /tmp/r -w "%{http_code}" -X POST \
+              "$URL/rest/v1/rpc/hay_cupo_solicitudes" \
+              -H "apikey: $CLAVE" -H "Content-Type: application/json" -d '{}' || true)
+            echo "Consulta $i: $codigo"
+            [ "$codigo" = "200" ] && bien=$((bien+1))
+            sleep 5
+          done
+          if [ "$bien" -eq 0 ]; then
+            echo "::error::La base de FitApp no responde. Entra a supabase.com y revisa si está en pausa."
+            exit 1
+          fi
