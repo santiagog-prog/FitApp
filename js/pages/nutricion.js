@@ -5,7 +5,6 @@
   "use strict";
 
   var DIAS_SEMANA = ["Lun","Mar","Mié","Jue","Vie","Sáb","Dom"];
-  var _openMeals = {};
 
   // Auto-genera nombre descriptivo de una opción a partir de sus 2 ingredientes principales
   function _nombreOpcion(op){
@@ -188,7 +187,6 @@
     var elegida = opcionElegida;
     var COMIDA_ICONS = { "Desayuno":"sol", "Media mañana":"manzana", "Media tarde":"manzana", "Snack":"manzana", "Cena":"luna", "Post-entreno":"pesa" };
     var icono = COMIDA_ICONS[comida.nombre] || "plato";
-    var isOpen = !!_openMeals[ci];
     var selectedName = elegida ? _nombreOpcion(elegida) : null;
 
     var html = '<div class="nutri-comida-blk" data-ci="' + ci + '">' +
@@ -201,34 +199,14 @@
           (selectedName ? '<div style="font-size:12px;color:var(--text-secondary);margin-top:1px;">' + selectedName + '</div>' : '') +
         '</div>' +
         (elegida ? '<div class="ncb-kcal">' + (elegida.calorias_total || 0) + ' kcal</div>' : '') +
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" stroke-width="2.5" stroke-linecap="round" style="flex-shrink:0;transition:transform .25s;' + (isOpen ? 'transform:rotate(90deg);' : '') + '"><polyline points="9 18 15 12 9 6"/></svg>' +
-      '</div>';
+        window.IOS.FL +
+      '</div>' + (elegida && window.Gustos.tiene(elegida.nombre) ? '<button class="rc-b" data-receta="' + ci + '_' + (estado.opciones[ci]||0) + '">Cómo se hace</button>' : '');
 
-    if(isOpen){
-      if(comida.opciones && comida.opciones.length > 1){
-        html += '<div class="opciones-scroll" style="display:flex;gap:10px;overflow-x:auto;padding:8px 14px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">';
-        comida.opciones.forEach(function(op, oi){
-          var sel = (estado.opciones[ci] || 0) === oi;
-          var nombre = _nombreOpcion(op);
-          var ingredientes = (op.alimentos||[]).slice(0,3).map(function(a){ return a.cantidad + ' ' + a.nombre; }).join(' · ');
-          html += '<div class="opcion-card' + (sel ? " sel" : "") + '" data-ci="' + ci + '" data-oi="' + oi + '" ' +
-            'style="position:relative;flex-shrink:0;width:160px;padding:12px 13px;border-radius:16px;cursor:pointer;transition:all .15s;' +
-            (sel ? 'transform:scale(1.02);' : '') +
-            'background:' + (sel ? 'rgba(var(--accent-rgb),0.12)' : 'var(--surface2)') + ';' +
-            'border:1.5px solid ' + (sel ? 'var(--accent)' : 'var(--border)') + ';' +
-            (sel ? 'box-shadow:0 4px 18px rgba(var(--accent-rgb),0.15);' : '') + '">' +
-            (sel ? '<div style="position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;">' +
-              '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' +
-            '</div>' : '') +
-            '<div style="font-size:12px;font-weight:700;color:' + (sel?'var(--accent-text)':'var(--text)') + ';margin-bottom:4px;">' + nombre + '</div>' +
-            '<div style="font-size:10px;color:var(--text-muted);line-height:1.4;margin-bottom:6px;height:28px;overflow:hidden;">' + ingredientes + '</div>' +
-            '<div style="font-size:12px;font-weight:700;color:' + (sel?'var(--accent-text)':'var(--text-secondary)') + ';">' + (op.calorias_total||0) + ' kcal</div>' +
-          '</div>';
-        });
-        html += '</div>';
-      }
-
-
+    // Los otros platos, siempre a la vista. Al terminar de comer ya no hacen falta
+    var nOp = (comida.opciones||[]).length, comio = elegida && elegida.alimentos.length && elegida.alimentos.every(function(_, k){ return estado.comidos && estado.comidos[ci + "_" + k] === true; });
+    if(nOp > 1 && !comio){
+      html += '<div class="ot-t"><span>¿No te provoca? Elige otro</span><button class="ncb-toggle" data-ci="' + ci + '">Ver los ' + nOp + '</button></div><div class="ot">' +
+        comida.opciones.map(function(op, oi){ return op === elegida ? "" : '<button class="opcion-card" data-ci="' + ci + '" data-oi="' + oi + '">' + _nombreOpcion(op) + '<i>' + (op.calorias_total||0) + ' kcal</i></button>'; }).join("") + '</div>';
     }
 
     // ── Resultados de escaneo asociados a esta comida ──
@@ -291,13 +269,32 @@
     return html;
   }
 
+  // ── PLATOS ── elegir otro plato, desde Nutrición y desde Inicio
+  window.Platos = {
+    nombre:_nombreOpcion,
+    elegir:function(plan, id, fecha, ci, oi){
+      var n = window.db.getNutricion(id, fecha), c = plan.comidas[ci];
+      if(n.opciones[ci] === oi) return;
+      n.opciones[ci] = oi;
+      // Lo marcado era del plato anterior
+      ["comidos","reemplazos"].forEach(function(k){ Object.keys(n[k]||{}).forEach(function(x){ if(x.indexOf(ci + "_") === 0) delete n[k][x]; }); });
+      window.db.saveNutricion(id, fecha, n);
+      window.mostrarToast(c.nombre + ": " + _nombreOpcion(c.opciones[oi]));
+    },
+    abrir:function(plan, id, fecha, ci, listo){
+      var c = plan.comidas[ci], va = window.db.getNutricion(id, fecha).opciones[ci] || 0;
+      if(!c || (c.opciones||[]).length < 2) return;
+      var h = window.IOS.hoja("<h1>Elige tu " + c.nombre.toLowerCase() + "</h1><p class='sub'>Todos encajan en tus calorías.</p><div class='gl'><div class='gl-c' role='radiogroup'>" + c.opciones.map(function(o, i){
+        return "<button class='gl-f sin" + (i === va ? " si" : "") + "' aria-pressed='" + (i === va) + "' data-i='" + i + "'><span class='gl-x'>" + _nombreOpcion(o) + "<small>" + window.FITAPP_GEN.texto(o.alimentos) + "</small></span><span class='gl-v'>" + (o.calorias_total||0) + "</span>" + window.IOS.V + "</button>"; }).join("") + "</div></div>", { alta:true, titulo:c.nombre });
+      h.cuerpo.addEventListener("click", function(e){ var b = e.target.closest("[data-i]"); if(!b) return; window.Platos.elegir(plan, id, fecha, ci, +b.dataset.i); h.cerrar(); listo(); });
+    }
+  };
+
   // ── ESTADO COMPARTIDO ────────────────────────────────────
   var _alumno, _plan, _diasFecha, _diaSelIdx, _estado;
 
   window._elegirOpcion = function(ci, oi){
-    _estado.opciones[ci] = oi;
-    _openMeals[ci] = false;
-    window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
+    window.Platos.elegir(_plan, _alumno.id, _diasFecha[_diaSelIdx], ci, oi);
     window.init_nutricion();
   };
 
@@ -390,7 +387,7 @@
     // ── Resumen de calorías (idéntico al de Inicio) ──
     html += renderResumenCard(_plan, _estado); // debajo van foto y anotar
 
-    html += "<div class='nf'>" + (window.db.escanerActivo ? "<button id='btn-foto' style='background:var(--accent);color:#1D1F1B'><svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linejoin='round' aria-hidden='true'><path d='M3 8.500a2 2 0 0 1 2-2h2.500l1.500-2.500h6l1.500 2.500H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><circle cx='12' cy='13' r='3.500'/></svg>Foto</button>" : "") + "<button id='btn-otra-comida'>Anotar otra comida</button></div>" + window.Accesos.html("nutricion");
+    html += "<div class='nf'>" + (window.db.escanerActivo ? "<button id='btn-foto' style='background:var(--accent);color:#1D1F1B'><svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linejoin='round' aria-hidden='true'><path d='M3 8.500a2 2 0 0 1 2-2h2.500l1.500-2.500h6l1.500 2.500H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><circle cx='12' cy='13' r='3.500'/></svg>Foto</button>" : "") + "<button data-escaner" + (window.db.escanerActivo ? "" : " style='background:var(--accent);color:#1D1F1B'") + "><svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linecap='round' aria-hidden='true'><path d='M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7.500 8.500v7M11 8.500v7M13.500 8.500v7M16.500 8.500v7'/></svg>Escanear</button><button id='btn-otra-comida'>Anotar</button></div>" + window.Accesos.html("nutricion");
 
     // ── Comidas del día ──
     ((_plan && _plan.comidas) || []).forEach(function(comida, ci){
@@ -468,8 +465,7 @@
       var toggle = e.target.closest(".ncb-toggle");
       if(toggle){
         var ci = parseInt(toggle.getAttribute("data-ci"), 10);
-        _openMeals[ci] = !_openMeals[ci];
-        window.init_nutricion();
+        window.Platos.abrir(_plan, _alumno.id, _diasFecha[_diaSelIdx], ci, window.init_nutricion);
         return;
       }
       var opCard = e.target.closest(".opcion-card");
@@ -537,7 +533,6 @@
 
   window._selDia = function(idx){
     _diaSelIdx = idx;
-    _openMeals = {};
     window.init_nutricion();
   };
 

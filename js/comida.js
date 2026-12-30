@@ -15,7 +15,7 @@
     if(window.FITAPP_GEN.salud(intake).length){ window.IOS.hoja("<h1>Tu comida la ve un médico</h1><p class='sub'>Por lo que marcaste en tu salud, no te damos calorías ni menús. Pídele una guía a tu médico o nutricionista.</p>", {}); return; }
     var kcal = base && +base.calorias_objetivo, prot = base && base.macros && +base.macros.proteina;
     if(!kcal || !prot){ window.IOS.hoja("<h1>Primero, tu plan</h1><p class='sub'>Falta calcular tus calorías. Haz la encuesta de ejercicio y vuelve.</p>", {}); return; }
-    var R = Object.assign({ alergias:intake.alergias }, antes);
+    var R = Object.assign({}, intake.comida, { alergias:intake.alergias }, antes);
     window.IOS.encuesta("Encuesta de comida", P, R, function(R){
       var r = { objetivos:intake.objetivos || base.objetivo, alergias:(R.alergias||[]).filter(function(x){ return x !== NADA; }), comida:R };
       var plan = window.FITAPP_GEN.plan(r, { kcal:kcal, prot:prot }, "mi_comida");

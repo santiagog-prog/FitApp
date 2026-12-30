@@ -34,7 +34,7 @@
       if(igual) subir = false;
       var piso = r.genero === "Hombre" ? 1500 : 1200;
       var meta = puedeBajar ? Math.min(gasto, Math.max(basal, piso, gasto*0.85)) : subir ? gasto*1.07 : gasto;
-      o.kcal = Math.round(Math.max(meta, piso)/10)*10;
+      o.gasto = Math.round(gasto); o.kcal = Math.round(Math.max(meta, piso)/10)*10;
       var ref = Math.min(w, 25*Math.pow(h/100,2));
       o.prot = Math.round(ref*1.6/5)*5;
       if(puedeBajar || subir){
@@ -91,7 +91,12 @@
     { ver:medidas },
     { ver:pesoMeta, si:function(){ return sano() && /grasa|músculo/.test(R.objetivos||""); } },
     { c:"ocupacion", t:"¿Cómo es tu día, sin contar el ejercicio?", o:["Casi todo sentado","Mitad y mitad","De pie o caminando","Trabajo físico pesado"], si:sano },
-    { c:"alergias", multi:1, t:"¿Qué no comes?", s:"Lo sacamos de tu menú.", o:["Lácteos","Gluten","Huevo","Mariscos y pescado","Carne y pollo","Maní y frutos secos","Soya",TODO], si:sano },
+    { g:"comida", c:"estilo", t:"Ahora tu comida. ¿Cómo comes?", o:["Como de todo","Sin carnes rojas","Pescado sí, carnes no","Vegetariano","Vegano"], si:sano },
+    { c:"alergias", multi:1, t:"¿Qué no puedes comer?", s:"Lo sacamos de tu menú.", o:["Lácteos","Gluten","Huevo","Mariscos y pescado","Carne y pollo","Maní y frutos secos","Soya",TODO], si:sano },
+    { g:"comida", c:"proteinas", multi:1, t:"¿Qué te gusta más?", s:"Tu menú sale con esto. Marca varios.", o:["Pollo","Carne de res","Pescado","Atún","Camarón","Huevo","Queso y yogur","Lenteja y fréjol","Tofu"], solo:1, si:sano },
+    { g:"comida", c:"acompanan", multi:1, t:"¿Con qué lo acompañas?", s:"Marca varios.", o:["Arroz","Papa","Verde","Yuca","Camote","Quinua","Choclo","Pan","Avena"], solo:1, si:sano },
+    { g:"comida", c:"comidas", t:"¿Cuántas veces comes al día?", o:["3 comidas","4 comidas","5 comidas"], si:sano },
+    { g:"comida", c:"cocina", t:"¿Cuánto tiempo tienes para cocinar?", o:["10 minutos","30 minutos","Lo que haga falta"], si:sano },
     { ver:analizar, pasa:1 },
     { ver:resultado }
   ];
@@ -118,22 +123,24 @@
     el("fill").style.width = pct + "%"; el("barra").setAttribute("aria-valuenow", pct);
     guardar();
     if(p.ver) return p.ver();
+    var B = p.g ? (R[p.g] = R[p.g] || {}) : R, ops = p.solo ? p.o.filter(GEN.vale(R.comida || {}, R.alergias)) : p.o;
+    if(p.solo && B[p.c]) B[p.c] = B[p.c].filter(function(x){ return ops.indexOf(x) >= 0; });
     pon("<h1>" + p.t + "</h1>" + (p.s ? "<p class='sub'>" + p.s + "</p>" : "<div style='height:14px'></div>") +
-      p.o.map(function(x,k){ return "<button class='op' data-k='" + k + "' aria-pressed='false'>" + x + "</button>"; }).join("") +
+      ops.map(function(x,k){ return "<button class='op' data-k='" + k + "' aria-pressed='false'>" + x + "</button>"; }).join("") +
       (p.multi ? "<div class='pie'><button class='btn' id='ok'>Continuar</button></div>" : "<div style='height:30px'></div>"));
     var bs = [].slice.call(m.querySelectorAll(".op"));
     function marcar(){
-      bs.forEach(function(b,k){ var on = p.multi ? (R[p.c]||[]).indexOf(p.o[k]) >= 0 : R[p.c] === p.o[k]; b.classList.toggle("si",on); b.setAttribute("aria-pressed",on); });
-      if(p.multi) el("ok").disabled = !(R[p.c]||[]).length;
+      bs.forEach(function(b,k){ var on = p.multi ? (B[p.c]||[]).indexOf(ops[k]) >= 0 : B[p.c] === ops[k]; b.classList.toggle("si",on); b.setAttribute("aria-pressed",on); });
+      if(p.multi) el("ok").disabled = !(B[p.c]||[]).length;
     }
     var listo = false;
     bs.forEach(function(b,k){ b.onclick = function(){
-      var v = p.o[k];
-      if(!p.multi){ if(listo) return; listo = true; R[p.c] = v; marcar(); setTimeout(sigue, 180); return; }
-      var a = R[p.c] || [];
+      var v = ops[k];
+      if(!p.multi){ if(listo) return; listo = true; B[p.c] = v; marcar(); setTimeout(sigue, 180); return; }
+      var a = B[p.c] || [];
       if(a.indexOf(v) >= 0) a = a.filter(function(x){ return x !== v; });
       else a = v === NINGUNA || v === TODO ? [v] : a.filter(function(x){ return x !== NINGUNA && x !== TODO; }).concat(v);
-      R[p.c] = a; marcar();
+      B[p.c] = a; marcar();
     }; });
     marcar();
     if(p.multi) el("ok").onclick = sigue;
@@ -245,8 +252,10 @@
       "<div style='border-top:1px solid #E8E9E4;margin-top:14px;padding-top:16px'><label for='dias' style='font-size:15px;color:#565A52'>¿Y si faltas? <strong id='d-t'></strong></label><input type='range' id='dias' min='1' max='" + o.dias + "' step='1' value='" + o.dias + "'></div></div>";
     h += "<div class='panel'><h2>Tu semana</h2>" + a.rutina.dias.map(function(d){
       return "<div class='fila'><span><b>" + (d.dia_semana === D[hoy] ? "Hoy" : d.dia_semana) + "</b><br><small>" + d.nombre + "</small></span><span>" + d.minutos + " min</span></div>"; }).join("") + "</div>";
+    h += "<div class='panel'><h2>Por qué esta rutina es para ti</h2>" + GEN.porqueHTML(GEN.porqueRutina(R, a.rutina)) + "</div>";
     if(a.plan) h += "<div class='panel'><div class='nums' style='margin-bottom:14px'><div><b class='grande' style='font-size:34px'>" + o.kcal.toLocaleString("es-EC") + "</b><span>calorías al día</span></div><div><b class='grande' style='font-size:34px'>" + o.prot + " g</b><span>proteína al día</span></div></div>" +
-      a.plan.comidas.map(function(x){ return "<div class='fila'><span><b>" + x.opciones[0].nombre + "</b><br><small>" + x.nombre + "</small></span><span>" + x.opciones[0].calorias_total + "</span></div>"; }).join("") + "</div>";
+      GEN.porqueHTML(GEN.porqueComida(R, a.plan, o.gasto)) + "</div><div class='panel'><h2>Tu comida de hoy</h2><p>¿No te provoca? Toca otro plato y lo cambias.</p>" +
+      a.plan.comidas.map(function(x,i){ return "<div class='plato' data-i='" + i + "'></div>"; }).join("") + "</div>";
     h += "<details><summary>¿Cómo lo calculamos?</summary>" + (o.kcal ? "Calorías: fórmula Mifflin-St Jeor más tu actividad. Proteína: 1,6 g por kilo. " : "") + (o.ritmo ? "Peso: " + (o.signo<0 ? "de 0,25 % a 0,75 % menos" : "de 0,08 % a 0,25 % más") + " por semana si cumples; la zona sombreada va del ritmo lento al rápido. " : "Costumbre: estudio de Lally (2010). ") + "Es una estimación, no una promesa ni consejo médico.</details>";
     h += "<div class='panel'>" + (CAMBIAR ? "" : "<label for='nom' style='font-size:14px;color:#565A52'>¿Cómo te llamas?</label><input type='text' id='nom' autocomplete='given-name' maxlength='40' style='margin-top:8px'>" +
       "<label class='check'><input type='checkbox' id='acepto'><span>Acepto que FitApp guarde mis respuestas, también las de salud, para armar mi plan. Solo las vemos tú y el equipo de FitApp. Si preguntas algo, una IA lo lee para responderte.</span></label>") +
@@ -270,8 +279,21 @@
       }
       primera = false;
     }
+    m.querySelectorAll(".plato").forEach(function(caja){ platos(caja, a.plan.comidas[+caja.dataset.i]); });
     el("dias").oninput = mover; mover();
     el("enviar").onclick = enviar;
+  }
+
+  // El plato de hoy y los demás a la vista. El que toca pasa a ser el de hoy
+  function platos(caja, c){
+    var n = c.opciones.length, hoy = Math.round(Date.parse(window.db.fechaHoy() + "T00:00Z")/864e5 + 3) % n;
+    function pinta(){
+      var o = c.opciones[hoy];
+      caja.innerHTML = "<small>" + c.nombre + "</small><b>" + o.nombre + "</b><p>" + GEN.texto(o.alimentos) + ". " + o.calorias_total + " kcal</p>" +
+        (n > 1 ? "<div class='otros' aria-label='Otros platos'>" + c.opciones.map(function(q,j){ return j === hoy ? "" : "<button data-j='" + j + "'>" + q.nombre + "<i>" + q.calorias_total + " kcal</i></button>"; }).join("") + "</div>" : "");
+    }
+    caja.onclick = function(e){ var b = e.target.closest("[data-j]"); if(!b) return; var j = +b.dataset.j, t = c.opciones[hoy]; c.opciones[hoy] = c.opciones[j]; c.opciones[j] = t; pinta(); caja.classList.remove("nuevo"); void caja.offsetWidth; caja.classList.add("nuevo"); };
+    pinta();
   }
 
   // ── ENTRAR ───────────────────────────────────────────────
@@ -281,7 +303,7 @@
     if(err.textContent) return;
     var a = listo, intake = {}; Object.keys(R).forEach(function(k){ intake[k] = R[k]; });
     intake.nombre_completo = nom; intake.semana_critica = a.o.critica; intake.fecha_intake = new Date().toISOString();
-    if(a.o.kcal) intake.calorias_estimadas = a.o.kcal;
+    if(a.o.kcal){ intake.calorias_estimadas = a.o.kcal; intake.gasto_estimado = a.o.gasto; }
     b.disabled = true; b.textContent = "Guardando...";
     window.db.crearMiPlan(nom, { edad:R.edad, genero:R.genero || null, objetivo:R.objetivos, nivel:a.rutina.nivel, peso:R.peso_kg, altura:R.altura_cm }, a.rutina, a.plan, intake).then(function(x){
       try { sessionStorage.removeItem("fitapp_diag"); } catch(e){}

@@ -150,24 +150,50 @@
   // ── CONTADOR ── sigue en cualquier pantalla de la app. Un paso es un pico del movimiento;
   // solo cuenta desde 6 seguidos con ritmo de caminar, para no sumar golpes ni toques.
   window.Pasos = (function(){
-    var on = false, sueltos = 0, racha = 0, ultimo = 0, media = 9.8, suave = 0, arriba = false;
+    var on = false, sueltos = 0, racha = 0, ultimo = 0, senal = 0, desde = 0, media = 9.8, suave = 0, arriba = false;
     function mover(e){
-      var a = e.accelerationIncludingGravity; if(!a || a.x === null) return;
+      var a = e.accelerationIncludingGravity; if(!a || a.x === null) return; senal = Date.now();
       var m = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z), t = Date.now(), d;
       media += (m - media)*.02; suave += (m - media - suave)*.3;
       if(!arriba && suave > .9){
         arriba = true; d = t - ultimo;
         if(d < 280) return;
-        racha = d < 1300 ? racha + 1 : 1; ultimo = t;
+        racha = d < 1300 ? racha + 1 : 1; ultimo = t; avisa();
         if(racha === 6) sueltos += 6; else if(racha > 6) sueltos++;
         if(racha >= 6) ver();
       } else if(arriba && suave < .2) arriba = false;
     }
-    function ver(){ ["pasos-hoy-display","pasos-inicio"].forEach(function(id){ var x = document.getElementById(id); if(x) x.textContent = (getPasosHoy() + sueltos).toLocaleString("es-EC"); }); if(sueltos >= 25) guardar(); }
+    function ver(){ ["pasos-hoy-display","pasos-inicio"].forEach(function(id){ var x = document.getElementById(id); if(x) x.textContent = (getPasosHoy() + sueltos).toLocaleString("es-EC"); }); avisa(); if(sueltos >= 25) guardar(); }
     function guardar(){ if(!sueltos) return; var n = sueltos; sueltos = 0; guardarPasos(getPasosHoy() + n, "sensor"); }
-    function escuchar(){ if(on) return; on = true; window.addEventListener("devicemotion", mover); }
-    function recuerda(v){ try { localStorage.setItem("fitapp_pasos_on", v ? "1" : "0"); } catch(e){} marca(); }
-    function marca(){ var x = document.getElementById("pasos-et"); if(x) x.textContent = on ? "Pasos, contando" : "Pasos"; }
+    function escuchar(){ if(on) return; on = true; desde = Date.now(); window.addEventListener("devicemotion", mover); }
+    function recuerda(v){ try { localStorage.setItem("fitapp_pasos_on", v ? "1" : "0"); } catch(e){} avisa(); }
+    function avisa(){ document.dispatchEvent(new CustomEvent("fitapp:pasos")); }
+    // Solo dice "contando" si de verdad llegan pasos; si el sensor calla, lo dice también
+    function estado(){
+      if(!window.DeviceMotionEvent || !matchMedia("(pointer:coarse)").matches) return "sin";
+      if(!on) return "apagado";
+      if(racha >= 6 && Date.now() - ultimo < 2500) return "camina";
+      return Date.now() - senal < 4000 ? "listo" : Date.now() - desde < 4000 ? "espera" : "callado";
+    }
+    var DICE = { sin:["Aquí no hay sensor de pasos", "Abre FitApp en tu celular."], apagado:["El contador está apagado", "Actívalo para sumar tus pasos."], camina:["Contando tus pasos", "Vas bien, sigue."], listo:["Contador encendido", "Camina y el número sube solo."], espera:["Encendiendo el contador", "Un momento."], callado:["No llega señal del sensor", "Revisa el permiso de movimiento de tu celular."] };
+    // Prueba de 10 pasos: la persona ve con sus ojos que sí cuenta
+    function probar(){
+      var h, reloj;
+      function pinta(){
+        var e = estado(), v = Math.min(10, e === "sin" || e === "apagado" || Date.now() - ultimo > 2500 ? 0 : racha), c = h.cuerpo;
+        if(c.dataset.ya) return;
+        c.querySelector(".pr b").textContent = v; c.querySelector(".pr").classList.toggle("va", v > 0); c.querySelector(".pr circle + circle").style.strokeDashoffset = 100 - v*10;
+        c.querySelector("h1").textContent = v >= 10 ? "Sí cuenta" : e === "camina" || e === "listo" ? "Camina 10 pasos" : DICE[e][0];
+        c.querySelector(".sub").textContent = v >= 10 ? "Tus pasos se suman mientras FitApp está abierta en pantalla." : e === "camina" || e === "listo" ? "Lleva el celular en la mano o en el bolsillo, con la pantalla encendida." : DICE[e][1];
+        c.querySelector("#pr-on").hidden = e !== "apagado";
+        if(v >= 10){ c.dataset.ya = 1; c.querySelector(".pr").classList.add("ok"); if(navigator.vibrate) navigator.vibrate(30); }
+      }
+      h = window.IOS.hoja("<div class='pr'><svg viewBox='0 0 36 36' aria-hidden='true'><circle cx='18' cy='18' r='15.900' pathLength='100'/><circle cx='18' cy='18' r='15.900' pathLength='100'/></svg><b>0</b></div><h1 aria-live='polite'></h1><p class='sub'></p><div style='padding:0 16px 20px'><button class='bt' id='pr-on' hidden>Activar</button></div>" +
+        "<div class='gl'><div class='gl-c'><button class='gl-f' id='pr-man'><span class='gl-x'>Anotar mis pasos a mano</span>" + window.IOS.FL + "</button></div><div class='gl-n'>Con la app cerrada no cuenta. Al volver, copia el número de Salud o Samsung Health.</div></div>", { titulo:"Mis pasos", alCerrar:function(){ clearInterval(reloj); document.removeEventListener("fitapp:pasos", pinta); } });
+      h.cuerpo.querySelector("#pr-on").onclick = function(){ empezar().then(pinta, function(e){ window.mostrarToast(e.message); }); };
+      h.cuerpo.querySelector("#pr-man").onclick = function(){ h.cerrar(); window.irAPagina("cardio"); };
+      document.addEventListener("fitapp:pasos", pinta); reloj = setInterval(pinta, 1000); pinta();
+    }
     function empezar(){
       var D = window.DeviceMotionEvent;
       if(!D || !matchMedia("(pointer:coarse)").matches) return Promise.reject(new Error("Este equipo no tiene sensor de movimiento."));
@@ -175,7 +201,7 @@
       return p.then(function(x){ if(x !== "granted"){ recuerda(0); throw new Error("Falta el permiso de movimiento."); } escuchar(); recuerda(1); }, function(){ throw new Error("Toca otra vez para dar el permiso."); });
     }
     document.addEventListener("visibilitychange", function(){ if(document.hidden && window.ALUMNO_ID) guardar(); });
-    return { empezar:empezar, guardar:guardar, activo:function(){ return on; },
+    return { probar:probar, estado:estado, dice:function(){ return DICE[estado()]; }, hoy:function(){ return getPasosHoy() + sueltos; }, empezar:empezar, guardar:guardar, activo:function(){ return on; },
       parar:function(){ guardar(); on = false; window.removeEventListener("devicemotion", mover); recuerda(0); },
       // Arranca solo desde el registro, salvo que la persona lo apague. En iPhone hace falta un toque para el permiso
       reanudar:function(){

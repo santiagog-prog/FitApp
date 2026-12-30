@@ -79,6 +79,49 @@
 
   function pad2(n){ return n < 10 ? "0"+n : ""+n; }
 
+  // ── LO QUE SE MUEVE ──────────────────────────────────────
+  // Los anillos y números arrancan en cero una vez por apertura; después solo se mueven desde donde estaban
+  var ANI = [], antes = {}, primera = true, cuadro = 0, calma = matchMedia("(prefers-reduced-motion:reduce)");
+  function vuelta(a){ return a.m ? Math.min(100, a.v/a.m*100) : 0; }
+  function sube(el, de, a){
+    var t0 = performance.now(); if(de === a || calma.matches){ el.textContent = a.toLocaleString("es-EC"); return; }
+    (function f(t){ var x = Math.min(1, Math.max(0, (t-t0)/900)), y = 1 - Math.pow(1-x, 4); el.textContent = Math.round(de + (a-de)*y).toLocaleString("es-EC"); if(x < 1 && el.isConnected) requestAnimationFrame(f); })(t0);
+  }
+  function anillo(page, a){ var c = page.querySelector(".an-a[data-k='" + a.k + "']"), v = vuelta(a); if(c){ c.style.strokeDashoffset = 100 - v; c.style.opacity = v ? 1 : 0; } }
+  function pinta(page){ ANI.forEach(function(a){ var c = page.querySelector(".an-a[data-k='" + a.k + "']"); c.style.transition = "none"; c.style.strokeDashoffset = 100 - vuelta({ v:antes[a.k]||0, m:a.m }); c.style.opacity = antes[a.k] ? 1 : 0; }); }
+  function mueve(page){ void page.offsetWidth; page.querySelectorAll(".an-a").forEach(function(c){ c.style.transition = ""; }); ANI.forEach(function(a){ anillo(page, a); sube(page.querySelector("[data-v='" + a.k + "']"), antes[a.k]||0, a.v); antes[a.k] = a.v; }); }
+  function pasosVivos(){
+    var b = document.getElementById("btn-pasos"); if(!b || !b.offsetParent) return;
+    var d = window.Pasos.dice(), e = window.Pasos.estado(), a = ANI[2], v = window.Pasos.hoy(), t = document.getElementById("pasos-et");
+    if(b.dataset.e !== e){ b.dataset.e = e; t.textContent = d[0]; b.querySelector("small").textContent = d[1]; b.querySelector("em").textContent = e === "apagado" ? "Activar" : "Probar"; b.querySelector("em").hidden = e === "sin"; }
+    if(a && v !== a.v){ a.v = antes.pasos = v; document.getElementById("pasos-inicio").textContent = v.toLocaleString("es-EC"); anillo(document.getElementById("page-inicio"), a); }
+  }
+  document.addEventListener("fitapp:pasos", pasosVivos); setInterval(pasosVivos, 1000);
+  // Los ejercicios de hoy pasan uno tras otro
+  function pase(caja, l){
+    var v = caja.querySelector("video"), n = caja.querySelector(".hv-n"), bs = caja.parentNode.querySelectorAll(".hv-b i"), i = -1, mio = ++cuadro;
+    if(calma.matches) return;
+    function sigue(){
+      if(mio !== cuadro || !v.isConnected) return;
+      if(!v.offsetParent || document.hidden){ setTimeout(sigue, 800); return; }
+      i = (i+1) % l.length; var d = window.Demo.de(l[i].nombre);
+      bs.forEach(function(b, k){ b.className = k < i ? "ya" : k === i ? "va" : ""; });
+      n.textContent = l[i].nombre; v.poster = d.foto; v.src = d.url; v.muted = true; v.loop = true;
+      var p = v.play(); if(p && p.catch) p.catch(function(){}); // con ahorro de batería queda la foto
+      setTimeout(sigue, 4400);
+    }
+    sigue();
+  }
+  function vivo(page, l){
+    var caja = page.querySelector(".hv-v"), hi = page.querySelector(".hi");
+    cuadro++; pinta(page); pasosVivos();
+    function arranca(){ if(!hi.isConnected) return; hi.classList.remove("quieto"); mueve(page); if(caja) pase(caja, l); }
+    if(!primera) return arranca();
+    primera = false; hi.classList.add("entra","quieto");
+    ANI.forEach(function(a){ page.querySelector("[data-v='" + a.k + "']").textContent = "0"; });
+    if(window.FITAPP_LISTA) arranca(); else document.addEventListener("fitapp:lista", arranca, { once:true });
+  }
+
   // ── INIT ────────────────────────────────────────────────
   window.init_inicio = function(){
     var alumno = window.db.getAlumnoPorId(window.ALUMNO_ID);
@@ -132,32 +175,13 @@
     var planObj  = window.db.getPlanPorId(alumno.plan_alimentacion_id);
     nutriHoy.scans = window.db.getFoodScans(alumno.id, fechaHoyStr);
     var kcalHoy2 = Math.round(window.NutriUI.calcularTotalesDia(planObj, nutriHoy).kcal);
-    var pasosHoy = (function(){
-      var d = new Date();
-      var fechaISO = d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
-      // Fuente primaria: Supabase (misma que agenda y cardio)
-      var prog = window.db.getProgresoDiario(alumno.id, fechaISO);
-      if(prog && prog.pasos > 0) return prog.pasos;
-      // Fallback: localStorage
-      var k = d.getFullYear()+""+pad2(d.getMonth()+1)+""+pad2(d.getDate());
-      try{ var dp=JSON.parse(localStorage.getItem("fitapp_pasos_"+alumno.id+"_"+k)||"null"); return dp?(dp.pasos||0):0; }catch(e){ return 0; }
-    })();
-
     var DIAS_ES = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
     var MESES_ES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
     var hoyDate = new Date();
     var fechaLegible = DIAS_ES[hoyDate.getDay()] + ", " + hoyDate.getDate() + " de " + MESES_ES[hoyDate.getMonth()];
 
-    var html = "<div style='padding:20px 0 40px;'>";
-
-    // ── SALUDO ─────────────────────────────────────────
-    html += "<div class='anim-fade-up d0' style='padding:0 20px 24px;'>" +
-      "<div style='font-size:13px;font-weight:600;color:var(--text-muted);margin-bottom:4px;'>" + saludoHora() + " · " + fechaLegible + "</div>" +
-      "<div style='font-size:26px;font-weight:900;color:var(--text);letter-spacing:-0.8px;line-height:1.2;'>" + alumno.nombre + "</div>" +
-      (racha2 > 0 ? "<div style='display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:rgba(var(--accent-rgb),0.1);border:1px solid rgba(var(--accent-rgb),0.2);border-radius:50px;padding:5px 12px;'>" +
-        "<span style='font-size:12px;font-weight:700;color:var(--accent-text);'>" + racha2 + (racha2 === 1 ? " entreno" : " entrenos seguidos") + "</span>" +
-      "</div>" : "") +
-    "</div>";
+    var html = "<div class='hi' style='padding:14px 0 40px;'>";
+    html += "<div class='hi-s'><small>" + fechaLegible + "</small><h1>" + saludoHora() + ", " + window.IOS.esc((alumno.nombre||"").split(" ")[0]) + "</h1>" + (racha2 > 1 ? "<span>" + racha2 + " entrenos seguidos</span>" : "") + "</div>";
 
     // ── Strip 7 días de la semana con fechas reales ──────
     (function(){
@@ -166,7 +190,7 @@
       var diaSem  = hoyD.getDay();
       var diffLun = (diaSem + 6) % 7;
       var labels  = ["L","M","X","J","V","S","D"];
-      html += "<div class='anim-fade-up d1' style='display:flex;gap:0;padding:0 20px 16px;'>";
+      html += "<div style='display:flex;gap:0;padding:0 20px 16px;'>";
       for(var wi = 0; wi < 7; wi++){
         var d = new Date(hoyD);
         d.setDate(hoyD.getDate() - diffLun + wi);
@@ -189,6 +213,16 @@
       html += "</div><div id='detalle-dia-home' hidden style='margin:0 20px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;'></div>";
     })();
 
+    // ── ANILLOS DE HOY ───────────────────────────────────
+    var metaK = planObj ? +planObj.calorias_objetivo || 0 : 0, metaP = window.db.metaDe(alumno.id, "pasos");
+    var lunes = new Date(hoy); lunes.setDate(hoy.getDate() - (hoy.getDay()+6)%7); var desdeL = window.db.fechaDe(lunes);
+    var porSem = rutina ? rutina.dias.filter(function(d){ return d.tipo !== "descanso"; }).length : 0, estaSem = registros.filter(function(x){ return x.fecha >= desdeL && x.fecha <= fechaHoyStr; }).length;
+    var pasosHoy = window.Pasos.hoy();
+    ANI = [{ k:"entreno", c:"#A9BE00", n:"Entrenos", v:estaSem, m:porSem, u:porSem ? "de " + porSem + " esta semana" : "esta semana", ir:"agenda" }, { k:"comida", c:"#F08A00", n:"Comida", v:kcalHoy2, m:metaK, u:metaK ? "de " + metaK.toLocaleString("es-EC") + " kcal" : "kcal", ir:"nutricion" }, { k:"pasos", c:"#E8305A", n:"Pasos", v:pasosHoy, m:metaP, u:"de " + metaP.toLocaleString("es-EC"), ir:"cardio" }];
+    html += "<section class='an' aria-label='Tu día'><div class='an-f'><svg viewBox='0 0 120 120' aria-hidden='true'>" + ANI.map(function(a, k){ var R = 53 - k*14; return "<g fill='none' stroke='" + a.c + "' stroke-width='11.500' stroke-linecap='round' transform='rotate(-90 60 60)'><circle cx='60' cy='60' r='" + R + "' opacity='.16'/><circle cx='60' cy='60' r='" + R + "' pathLength='100' class='an-a' data-k='" + a.k + "'/></g>"; }).join("") + "</svg><div class='an-l'>" +
+      ANI.map(function(a){ return "<button class='home-sec-tile' data-tab='" + a.ir + "'><i style='background:" + a.c + "'></i><small>" + a.n + "</small><b data-v='" + a.k + "'" + (a.k === "pasos" ? " id='pasos-inicio'" : "") + ">" + a.v.toLocaleString("es-EC") + "</b><small>" + a.u + "</small></button>"; }).join("") + "</div></div>" +
+      "<button class='pv' id='btn-pasos'><i></i><span><b id='pasos-et'></b><small></small></span><em>Probar</em></button></section>";
+
     // ── Semana en la que suele dejarlo: se le baja la vara ──
     var intake = window.db.getDato(alumno.id, "intake") || {};
     var semana = alumno.fecha_inicio ? Math.floor((new Date(fechaHoyStr) - new Date(alumno.fecha_inicio))/6048e5) + 1 : 0;
@@ -199,9 +233,11 @@
     }
     // ── Entreno de hoy ───────────────────────────────────
     function min(d){ return d.minutos || Math.round(d.ejercicios.reduce(function(t,e){ return t + (e.series||3)*(40 + (e.descanso_seg||60))/60; }, 4)); }
+    var visto = diaRutina && diaRutina.tipo !== "descanso" ? diaRutina.ejercicios.filter(function(e){ return window.Demo.de(e.nombre); }) : [];
     if(diaRutina && diaRutina.tipo !== "descanso"){
       html += hechoHoy
         ? "<button class='hm' id='btn-ir-rutina'><small>Hoy</small><h2>Entreno hecho</h2><small style='margin-top:6px'>" + diaRutina.nombre + "</small></button>"
+        : visto.length ? "<button class='hm hv' id='btn-ir-rutina'><span class='hv-v'><video muted playsinline webkit-playsinline preload='none' disablepictureinpicture tabindex='-1' poster='" + window.Demo.de(visto[0].nombre).foto + "'></video><span class='hv-n'>" + visto[0].nombre + "</span></span><span class='hv-b'>" + visto.map(function(){ return "<i></i>"; }).join("") + "</span><small>Tu entreno de hoy</small><h2>" + diaRutina.nombre + "</h2><span class='hm-pie'><small>" + min(diaRutina) + " min, " + diaRutina.ejercicios.length + " ejercicios</small><span class='hm-ir'>Empezar</span></span></button>"
         : "<button class='hm hm-hoy' id='btn-ir-rutina'><small>Hoy</small><h2>" + diaRutina.nombre + "</h2><span class='hm-pie'><small>" + min(diaRutina) + " min<br>" + diaRutina.ejercicios.length + " ejercicios</small><span class='hm-ir'>Empezar</span></span></button>";
     } else {
       var prox = null;
@@ -213,18 +249,24 @@
       html += "<button class='hm' id='btn-ir-rutina'><small>Hoy</small><h2>" + (rutina ? "Descanso" : "Tu rutina está en camino") + "</h2>" + (prox ? "<small style='margin-top:6px'>" + prox.cuando + ": " + prox.dia.nombre + "</small>" : "") + "</button>";
     }
 
+    // ── Comida que sigue: comerla o cambiarla sin salir de aquí ──
+    var comidos = nutriHoy.comidos || {}, hace2 = window.db.fechaHoy() && new Date(hoy - 72e5), hora = hace2.getDate() !== hoy.getDate() ? "00:00" : pad2(hace2.getHours()) + ":" + pad2(hace2.getMinutes());
+    function platoDe(k){ return planObj.comidas[k].opciones[(nutriHoy.opciones||{})[k] || 0]; }
+    var faltan = planObj ? planObj.comidas.map(function(c, k){ return k; }).filter(function(k){ var p = platoDe(k); return p && !(p.alimentos||[]).every(function(_, x){ return comidos[k + "_" + x] === true || (nutriHoy.reemplazos||{})[k + "_" + x]; }); }) : [];
+    var sig = faltan.filter(function(k){ return (planObj.comidas[k].hora || "") >= hora; })[0]; if(sig === undefined) sig = faltan[faltan.length-1];
+    if(sig !== undefined){
+      var co = planObj.comidas[sig], pl = platoDe(sig);
+      html += "<section class='hm cm'><button class='cm-t home-sec-tile' data-tab='nutricion'><small>" + co.nombre + (co.hora ? ", " + co.hora : "") + "</small><h2>" + window.Platos.nombre(pl) + "</h2><small>" + window.FITAPP_GEN.texto(pl.alimentos) + ". " + (pl.calorias_total||0) + " kcal</small></button><div class='cm-l'>" + (window.Gustos.tiene(pl.nombre) ? "<button data-receta='" + sig + "_" + ((nutriHoy.opciones||{})[sig] || 0) + "'>Cómo se hace</button>" : "") + "<button id='cm-gu'>No me gusta algo</button><button data-escaner>Escanear producto</button></div>" +
+        "<div class='cm-b'>" + ((co.opciones||[]).length > 1 ? "<button id='cm-otro'>Ver otros " + (co.opciones.length-1) + "</button>" : "") + "<button id='cm-ya'>Ya lo comí</button></div></section>";
+    } else html += "<button class='hm home-sec-tile' data-tab='nutricion'><small>Tu comida</small><h2>" + (planObj ? "Hoy ya comiste todo" : "Anota lo que comes") + "</h2></button>";
+    var agua = nutriHoy.agua || 0;
+    html += "<section class='hm ag'><span><small>Agua</small><h2 id='ag-t'>" + agua + " de 8 vasos</h2></span><button id='ag-mas' aria-label='Sumar un vaso de agua'><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.400' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg></button><div class='ag-v'>" + [0,1,2,3,4,5,6,7].map(function(k){ return "<i class='" + (k < agua ? "si" : "") + "'></i>"; }).join("") + "</div></section>";
+
+    html += window.Metas.tarjeta();
+
     // ── Asesor ───────────────────────────────────────────
     var cons = window.Asesor.prioridad(window.Asesor.datos());
     html += "<button class='hm' id='btn-asesor'><small>Tu asesor</small><h2>" + cons[0] + "</h2><small style='margin-top:6px'>" + cons[1] + "</small></button>";
-
-    // ── Comida de hoy ────────────────────────────────────
-    var metaK = planObj ? planObj.calorias_objetivo : 0, comidos = nutriHoy.comidos || {};
-    var hora = pad2(hoy.getHours()) + ":" + pad2(hoy.getMinutes());
-    var sigue = planObj && ((planObj.comidas||[]).filter(function(c){ return c.hora >= hora; })[0] || planObj.comidas[0]);
-    var plato = sigue && sigue.opciones[(nutriHoy.opciones||{})[planObj.comidas.indexOf(sigue)] || 0];
-    html += "<button class='hm home-sec-tile' data-tab='nutricion'><span class='hm-cab'><span><small>" + (sigue ? sigue.nombre : "Tu comida") + "</small><h2>" + (plato ? (/^Opci/.test(plato.nombre) ? "Ver opciones" : plato.nombre) : "Anota lo que comes") + "</h2></span>" +
-      "<span style='text-align:right'><b>" + kcalHoy2.toLocaleString("es-EC") + "</b><small>" + (metaK ? "de " + (+metaK).toLocaleString("es-EC") + " kcal" : "kcal hoy") + "</small></span></span>" +
-      (metaK ? "<div class='hm-barra'><i style='width:" + Math.min(100, kcalHoy2/metaK*100) + "%'></i></div>" : "") + "</button>";
 
     // ── Camino de 8 semanas ──────────────────────────────
     var total = rutina ? rutina.dias.filter(function(d){ return d.tipo !== "descanso"; }).length * (rutina.duracion_semanas||8) : 0;
@@ -234,14 +276,30 @@
         "<div class='hm-barra'><i style='width:" + hechos/total*100 + "%'></i></div></button>";
     }
     var habs = window.db.getHabitos ? window.db.getHabitos(alumno.id) : [];
-    html += "<div class='hm-dos'><button class='hm home-sec-tile' data-tab='cardio'><small id='pasos-et'>" + (window.Pasos.activo() ? "Pasos, contando" : "Pasos") + "</small><b id='pasos-inicio'>" + pasosHoy.toLocaleString("es-EC") + "</b><small>de " + window.db.metaDe(alumno.id, "pasos").toLocaleString("es-EC") + "</small></button>" +
-      "<button class='hm home-sec-tile' data-tab='habitos'><small>Hábitos</small><b>" + (habs.length || "Crear") + "</b></button></div>";
+    html += "<button class='hm home-sec-tile' data-tab='habitos'><span class='hm-cab'><span><small>Hábitos</small><h2>" + (habs.length ? "Marca los de hoy" : "Crea tu primer hábito") + "</h2></span>" + (habs.length ? "<b>" + habs.length + "</b>" : "") + "</span></button>";
 
     if(window.Avisos) html += window.Avisos.tarjeta();
     html += "</div>";
 
     page.innerHTML = html;
     if(window.Avisos) window.Avisos.enlazar(page);
+    vivo(page, visto || []);
+    var otro = document.getElementById("cm-otro"), ya = document.getElementById("cm-ya");
+    var gu = document.getElementById("cm-gu"); if(gu) gu.addEventListener("click", window.Gustos.abrir);
+    if(otro) otro.addEventListener("click", function(){ window.Platos.abrir(planObj, alumno.id, fechaHoyStr, sig, window.init_inicio); });
+    if(ya) ya.addEventListener("click", function(){
+      var n = window.db.getNutricion(alumno.id, fechaHoyStr); n.comidos = n.comidos || {};
+      (pl.alimentos||[]).forEach(function(_, x){ if(!(n.reemplazos||{})[sig + "_" + x]) n.comidos[sig + "_" + x] = true; });
+      window.db.saveNutricion(alumno.id, fechaHoyStr, n); if(navigator.vibrate) navigator.vibrate(12);
+      window.mostrarToast(co.nombre + " anotado"); window.init_inicio();
+    });
+    document.getElementById("ag-mas").addEventListener("click", function(){
+      var n = window.db.getNutricion(alumno.id, fechaHoyStr); if((n.agua||0) >= 8){ window.mostrarToast("Ya tomaste tus 8 vasos"); return; }
+      n.agua = (n.agua||0) + 1; window.db.saveNutricion(alumno.id, fechaHoyStr, n); if(navigator.vibrate) navigator.vibrate(12);
+      document.getElementById("ag-t").textContent = n.agua + " de 8 vasos"; page.querySelectorAll(".ag-v i")[n.agua-1].className = "si";
+      window.mostrarMedallasNuevas(window.db.checkMedallas(alumno.id));
+    });
+    document.getElementById("btn-pasos").addEventListener("click", window.Pasos.probar);
 
     // ── Logo btn ─────────────────────────────────────────
     var ahLogo = document.getElementById("ah-logo-btn");

@@ -71,7 +71,9 @@
 
   document.addEventListener("DOMContentLoaded", function(){
     if(!ensureSesion()) return;
-    var salir = entrada(); salir.then(function(f){ if(f) f(); });
+    // La entrada se queda hasta tener los datos (6 s como mucho) y al abrirse arranca Inicio
+    var cargado, datos = new Promise(function(ok){ cargado = ok; setTimeout(ok, 6000); });
+    entrada().then(function(f){ return datos.then(function(){ if(f) f(); window.FITAPP_LISTA = true; document.dispatchEvent(new CustomEvent("fitapp:lista")); }); });
     document.querySelectorAll("[data-tab]").forEach(function(btn){
       btn.addEventListener("click", function(){ showPage(this.getAttribute("data-tab")); });
     });
@@ -79,7 +81,7 @@
     // Pantalla de carga mientras se obtienen los datos de Supabase
     var loadEl = document.createElement("div");
     loadEl.id = "db-loading-screen";
-    loadEl.style.cssText = "position:fixed;inset:0;z-index:99999;background:#E6E7E3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;";
+    loadEl.style.cssText = "position:fixed;inset:0;z-index:99998;background:#E6E7E3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;";
     var LOGO_SMALL =
       '<svg width="56" height="56" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="96" height="96" rx="22" fill="#0F1500"/>' +
@@ -121,12 +123,12 @@
             return;
           }
           clearTimeout(_slowTimer);
-          loadEl.remove(); window.Gimnasios.sincronizar(); window.Pasos.reanudar();
+          loadEl.remove(); cargado(); window.Gimnasios.sincronizar(); window.Pasos.reanudar();
           showPage(window.entrenoAbierto && window.entrenoAbierto() ? "agenda" : "inicio", true); // sin transición: los tiles tienen su propia animación
         })
         .catch(function(err){
           if(err.codigo === "sin_sesion"){ window.db.clearSesion(); location.href = "../index.html"; return; }
-          console.error("[alumno] db.init error:", err);
+          console.error("[alumno] db.init error:", err); cargado();
           clearTimeout(_slowTimer);
           _dbInitRetries++;
           var mensaje = _dbInitRetries >= 2

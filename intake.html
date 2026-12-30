@@ -66,6 +66,11 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}
 .pulso i{width:8px;height:16px;border-radius:9px;background:#1D1F1B;animation:late .9s ease-in-out infinite}.pulso i:nth-child(2){animation-delay:.12s}.pulso i:nth-child(3){animation-delay:.24s}
 @keyframes late{50%{transform:scaleY(2.4)}}
 .codigo{font-size:38px;font-weight:800;letter-spacing:3px;background:#FBFBF9;border-radius:20px;padding:24px 10px;margin:26px 0 8px;font-variant-numeric:tabular-nums}
+.pq{list-style:none}.pq li{position:relative;padding:11px 0 11px 36px;font-size:15px;line-height:1.45;color:#565A52}.pq li b{display:block;font-size:16px;font-weight:700}
+.pq li::before{content:"";position:absolute;left:0;top:12px;width:24px;height:24px;border-radius:50%;background:#C8E000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4L18 8.500'/%3E%3C/svg%3E") center/18px no-repeat}
+.plato{padding:16px 0;border-top:1px solid #E8E9E4}.plato small{display:block;font-size:13px;color:#565A52}.plato b{font-size:18px;font-weight:700;letter-spacing:-.3px}.plato p{font-size:14px;margin-top:3px}.plato.nuevo>b,.plato.nuevo>p{animation:sube .25s ease-out both}
+.otros{display:flex;gap:8px;overflow-x:auto;margin:12px -20px 0;padding:0 20px 2px;scrollbar-width:none}.otros::-webkit-scrollbar{display:none}
+.otros button{flex:none;width:148px;min-height:64px;padding:10px 14px;border:0;border-radius:16px;background:#EEEFEB;color:#1D1F1B;font-size:14px;font-weight:600;line-height:1.25;text-align:left;transition:transform .12s}.otros button:active{transform:scale(.97)}.otros i{display:block;margin-top:3px;font-style:normal;font-weight:500;font-size:13px;color:#565A52}
 #err{color:#B3261E;font-size:14px;min-height:20px;margin-bottom:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -74,10 +79,10 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}
 <div id="top"><button id="atras" aria-label="Atrás">←</button><div id="barra" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div></div>
 <main id="m"></main>
 
-<script src="js/config.js?v=20261230a"></script>
-<script src="js/db.js?v=20261230a"></script>
-<script src="js/grafica.js?v=20261230a"></script>
-<script src="js/generador.js?v=20261230a"></script>
-<script src="js/diagnostico.js?v=20261230a"></script>
+<script src="js/config.js?v=20261230d"></script>
+<script src="js/db.js?v=20261230d"></script>
+<script src="js/grafica.js?v=20261230d"></script>
+<script src="js/generador.js?v=20261230d"></script>
+<script src="js/diagnostico.js?v=20261230d"></script>
 </body>
 </html>

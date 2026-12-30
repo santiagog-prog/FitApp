@@ -253,7 +253,7 @@ var it = item(e, r, ejs.length);
   function redondo(k, g){ var u = F[k][6]; g = Math.min(MAX[k]||999, g); return u ? Math.max(1, Math.round(g/u))*u : g < 20 ? Math.max(5, Math.round(g/5)*5) : Math.round(g/10)*10; }
   function escala(l, x){ var o = {}; Object.keys(l).forEach(function(k){ o[k] = redondo(k, l[k]*x); }); return o; }
   function acota(x, a, b){ return Math.min(b, Math.max(a, isFinite(x) ? x : 1)); }
-  function porcion(c, kcal, prot){
+  function porcion(c, kcal, prot, ver){
     var P = c[1], C = c[2], V = c[3], Kv = suma(V,1), Pv = suma(V,2);
     var Kp = suma(P,1), Pp = suma(P,2), Kc = suma(C,1), Pc = suma(C,2), a = 1, b = 1;
     if(Kp){ a = acota(((prot-Pv)*Kc - (kcal-Kv)*Pc) / (Pp*Kc - Kp*Pc), 0.5, 2.4); }
@@ -263,7 +263,7 @@ var it = item(e, r, ejs.length);
     if(Kp && Math.abs(kcal - Kv - suma(P,1) - suma(C,1)) > kcal*0.08) P = escala(c[1], acota((kcal - Kv - suma(C,1)) / Kp, 0.5, 2.6));
     var als = [P,C,V].reduce(function(t,l){ return t.concat(Object.keys(l).map(function(k){
       var f = F[k], g = l[k], n = f[6] ? g/f[6] : 0;
-      return { nombre:f[0], cantidad:n ? n + " " + f[7] + (n > 1 ? (f[7] === "unidad" ? "es" : "s") : "") : g + " g", calorias:Math.round(f[1]*g/100), proteina:Math.round(f[2]*g/100), carbos:Math.round(f[3]*g/100), grasas:Math.round(f[4]*g/100) };
+      return { nombre:k === "ensalada" && ver && ver.length ? f[0] + " sin " + ver.join(" ni ") : f[0], cantidad:n ? n + " " + f[7] + (n > 1 ? (f[7] === "unidad" ? "es" : "s") : "") : g + " g", calorias:Math.round(f[1]*g/100), proteina:Math.round(f[2]*g/100), carbos:Math.round(f[3]*g/100), grasas:Math.round(f[4]*g/100) };
     })); }, []);
     return { nombre:c[0], alimentos:als, calorias_total:als.reduce(function(t,x){ return t + x.calorias; }, 0) };
   }
@@ -280,21 +280,31 @@ var it = item(e, r, ejs.length);
     5:[["Desayuno","07:30",.22],["Snack","10:30",.12],["Almuerzo","13:00",.32],["Snack","16:30",.10],["Merienda","19:30",.24]] };
   function plan(r, o, id){
     if(!o.kcal || conSaludSinComida(r)) return null;
-    var q = r.comida || {}, no = (r.alergias||[]).map(function(x){ return EVITA[x]; }).filter(Boolean), sin = ESTILO[q.estilo] || [];
-    var gusta = (q.proteinas||[]).concat(q.acompanan||[]).reduce(function(t,x){ return t.concat(GUSTO[x]||[]); }, []);
+    var q = r.comida || {}, no = (r.alergias||[]).map(function(x){ return EVITA[x]; }).filter(Boolean), sin = (ESTILO[q.estilo] || []).slice(), g0 = q.gustos || {}, quita = g0.no || [], fav = g0.platos || [];
+    // Lo que escribió: si el alimento es la base del plato, sale el plato; si es un acompañante, solo sale el acompañante. Una alergia lo saca siempre
+    sin = sin.concat(g0.alergia || []); no = no.concat((g0.alergia||[]).map(function(k){ return F[k][5]; }).filter(Boolean));
+    function sirve(c){ return (g0.noPlatos||[]).indexOf(c[0]) < 0 && !Object.keys(c[1]).concat(Object.keys(c[2])).some(function(k){ return quita.indexOf(k) >= 0; }); }
+    function arregla(c){ var v = {}, falta = 0; Object.keys(c[3]).forEach(function(k){ if(quita.indexOf(k) < 0) v[k] = c[3][k]; else falta = 1; }); return falta ? [c[0].replace(/ y (ensalada|aguacate|brócoli|maní|papaya|guineo|manzana)$/i, function(t, x){ return quita.map(function(k){ return F[k][0].split(" ")[0].toLowerCase(); }).indexOf(x.toLowerCase()) >= 0 ? "" : t; }), c[1], c[2], v] : c; }
+    var gusta = (g0.si||[]).concat( (q.proteinas||[]).concat(q.acompanan||[]).reduce(function(t,x){ return t.concat(GUSTO[x]||[]); }, []));
     var reparto = REPARTO[parseInt(q.comidas,10)] || REPARTO[o.kcal > 2500 ? 5 : 4], vistos = 0;
     var comidas = reparto.map(function(x, slot){
-      var c = COMIDAS[x[0]].filter(function(c){ return permitida(c, no, sin); });
-      var ops = c.map(function(q){ return porcion(q, o.kcal*x[2], o.prot*x[2]); });
+      var c = COMIDAS[x[0]].filter(function(c){ return permitida(c, no, sin) && sirve(c); }).map(arregla);
+      var ops = c.map(function(q){ return porcion(q, o.kcal*x[2], o.prot*x[2], g0.noVer); });
       function error(p){ var pr = p.alimentos.reduce(function(t,a){ return t + a.proteina; }, 0); return Math.abs(p.calorias_total/(o.kcal*x[2]) - 1) + Math.max(0, 1 - pr/(o.prot*x[2]))*0.6; }
       ops = ops.map(function(p,i){
         var ks = Object.keys(c[i][1]).concat(Object.keys(c[i][2])), g = 0;
         if(gusta.length) ks.forEach(function(k){ g += gusta.indexOf(k) >= 0 ? 0.12 : -0.25; });
         if(q.cocina === "10 minutos" && x[0] !== "Snack") ks.forEach(function(k){ if(LENTO[k]) g -= 0.15; });
-        return { p:p, e:error(p) - g, si:gusta.indexOf(Object.keys(c[i][1])[0]) >= 0, k:Object.keys(c[i][1])[0] || Object.keys(c[i][2])[0], i:i };
+        if(fav.indexOf(p.nombre) >= 0) g += 9;
+        return { p:p, e:error(p) - g, fav:fav.indexOf(p.nombre) >= 0, si:gusta.indexOf(Object.keys(c[i][1])[0]) >= 0, k:Object.keys(c[i][1])[0] || Object.keys(c[i][2])[0], i:i };
       }).sort(function(a,b){ return a.e - b.e || a.i - b.i; });
-      var suyas = ops.filter(function(y){ return y.si; });
-      if((q.proteinas||[]).length && suyas.length >= 4) ops = suyas;
+      var suyas = ops.filter(function(y){ return y.si || y.fav; });
+      if((q.proteinas||[]).length){
+        // Fuera las proteínas que no marcó, mientras queden al menos 3 platos
+        var ajena = Object.keys(GUSTO).slice(0, 9).reduce(function(t,z){ return q.proteinas.indexOf(z) < 0 ? t.concat(GUSTO[z]) : t; }, []);
+        var bien = ops.filter(function(y){ return y.fav || !Object.keys(c[y.i][1]).some(function(k){ return ajena.indexOf(k) >= 0; }); });
+        ops = suyas.length >= 4 ? suyas : bien.length >= 3 ? bien : ops;
+      }
       ops = ops.slice(0, 10);
       // Se ordenan para que la misma proteína no salga dos días seguidos
       var fila = [], n = ops.length, giro = (x[0] === "Snack" ? vistos++ * 3 : slot * 2);
@@ -307,6 +317,41 @@ var it = item(e, r, ejs.length);
       macros:{ proteina:o.prot, grasas:g, carbohidratos:Math.round((o.kcal - o.prot*4 - g*9)/4) }, descripcion:"Un plato distinto cada día.", suplementos:[], comidas:comidas };
   }
   function conSaludSinComida(r){ return salud(r).length > 0; }
+
+  // ── POR QUÉ ── cada razón sale de una respuesta suya y de lo que el plan trae de verdad
+  function junta(l){ l = l.map(function(x){ return x.toLowerCase(); }); return l.length > 1 ? l.slice(0,-1).join(", ") + (/^h?i/.test(l[l.length-1]) ? " e " : " y ") + l[l.length-1] : l[0] || ""; }
+  function porqueRutina(r, ru){
+    var l = [], ds = (ru.dias||[]).filter(function(d){ return d.tipo !== "descanso"; }), n = ds.length, e = (ds[0]||{ejercicios:[]}).ejercicios[0] || {}, les = lesiones(r);
+    if(conCuidado(r)) l.push(["Va suave", "Pocas series y más descanso, por tu edad o por lo que marcaste en tu salud."]);
+    else {
+      var reps = /segundo/.test(e.repeticiones||"") ? "" : " Empiezas con " + e.series + " series de " + String(e.repeticiones||"").replace(/\s*[-–]\s*/, " a ").replace(/ repeticiones.*/, "") + " repeticiones.";
+      l.push({ "Perder grasa":["Quieres perder grasa", "La fuerza cuida tu músculo mientras bajas de peso." + reps], "Ganar músculo":["Quieres ganar músculo", "Trabajas cada músculo varias veces por semana y subes el peso poco a poco." + reps],
+        "Mejorar fuerza":["Quieres más fuerza", "Los ejercicios grandes van primero, cuando estás fresco." + reps] }[r.objetivos] || ["Quieres más energía", "Trabajas todo el cuerpo sin terminar agotado." + reps]);
+    }
+    l.push(["Tienes " + n + " días", n <= 3 ? "Cada día entrenas el cuerpo completo. Si faltas uno, ningún músculo se queda sin trabajar." : "Un día va la parte de arriba y otro la de abajo. Una descansa mientras la otra trabaja."]);
+    l.push(["Tienes " + (parseInt(r.duracion_sesion,10)||45) + " minutos", /^Casa/.test(r.lugar_entreno||"") ? "Entra en tu tiempo y se hace en casa" + (lugar(r) === "N" ? ", sin comprar nada." : " con tus pesas.") : "Entra en tu tiempo y usa lo que hay en tu gimnasio."]);
+    if(les.length) l.push(["Te duele: " + junta(les), descartados(r) ? "Quitamos " + descartados(r) + " ejercicios que cargan esa zona." : "Elegimos ejercicios que no cargan esa zona."]);
+    if(ENFOQUE[r.enfoque]) l.push(["Quieres trabajar más " + r.enfoque.toLowerCase(), "Eso va casi al principio, cuando todavía tienes energía."]);
+    if(!nivel(r) && !conCuidado(r)) l.push(["Estás empezando", "Son ejercicios fáciles de aprender, con video y pasos."]);
+    return l;
+  }
+  function porqueComida(r, pl, gasto){
+    var l = [], q = r.comida || {}, k = +pl.calorias_objetivo, usa = {}, no = (r.alergias||[]).filter(function(x){ return EVITA[x]; });
+    pl.comidas.forEach(function(c){ c.opciones.forEach(function(o){ o.alimentos.forEach(function(a){ usa[a.nombre] = 1; }); }); });
+    var gusta = (q.proteinas||[]).concat(q.acompanan||[]).filter(function(x){ return (GUSTO[x]||[]).some(function(y){ return usa[F[y][0]]; }); });
+    var d = gasto ? Math.round((k/gasto - 1)*100) : 0;
+    l.push([k.toLocaleString("es-EC") + " calorías al día", !gasto ? "Calculadas con tu peso, altura, edad y actividad." : d <= -3 ? "Gastas unas " + (Math.round(gasto/10)*10).toLocaleString("es-EC") + ". Comes " + -d + " % menos para bajar despacio." : d >= 3 ? "Es un " + d + " % más de lo que gastas, para construir músculo." : "Es lo que gastas en un día, para mantenerte."]);
+    if(pl.macros && pl.macros.proteina) l.push([pl.macros.proteina + " g de proteína", r.objetivos === "Perder grasa" ? "Para bajar grasa y no músculo." : "Es lo que tu músculo necesita para recuperarse."]);
+    if(gusta.length) l.push(["Lo que te gusta", "Hay platos con " + junta(gusta) + "."]);
+    var gu = q.gustos || {}, fuera = no.concat((gu.no||[]).map(function(k){ return F[k][0].split(" ")[0]; }), gu.noVer||[]);
+    if(fuera.length || (q.estilo && ESTILO[q.estilo])) l.push(["Lo que no comes", (fuera.length ? "Sin " + junta(fuera) + ". " : "") + (ESTILO[q.estilo] ? ({ "Vegetariano":"Menú vegetariano", "Vegano":"Menú vegano" }[q.estilo] || q.estilo) + "." : "")]);
+    if((gu.platos||[]).length) l.push(["Pediste " + junta(gu.platos), "Lo pusimos en tu menú, con tu porción."]);
+    if(q.cocina === "10 minutos") l.push(["Tienes 10 minutos para cocinar", "Damos prioridad a los platos rápidos."]);
+    return l;
+  }
+  // «3 huevos, 1 rebanada de pan integral»
+  function texto(als){ return (als||[]).map(function(a){ var c = String(a.cantidad||"").trim(), n = String(a.nombre||"").toLowerCase(), u = c.match(/^(\d+) unidad(es)?$/); return u ? u[1] + " " + n + (+u[1] > 1 && /[aeo]$/.test(n) ? "s" : "") : c ? c + " de " + n : n; }).join(", "); }
+  function porqueHTML(l){ return "<ul class='pq'>" + l.map(function(x){ return "<li><b>" + x[0] + "</b>" + x[1].trim() + "</li>"; }).join("") + "</ul>"; }
 
   // ── PROGRESIÓN ───────────────────────────────────────────
   // Qué poner hoy según lo que hizo la última vez. Doble progresión: primero suben
@@ -324,5 +369,5 @@ var it = item(e, r, ejs.length);
     return { kg:kg, reps:min + (seg ? 5 : 1), texto:seg ? "Hoy 5 segundos más." : "Hoy busca 1 repetición más." };
   }
 
-  window.FITAPP_GEN = { item:item, porNombre:porNombre, parecidos:parecidos, GUSTO:GUSTO, rutina:rutina, plan:plan, siguiente:siguiente, disponibles:disponibles, descartados:descartados, alto:alto, salud:salud, lesiones:lesiones, conCuidado:conCuidado, nivel:nivel, EJERCICIOS:EJERCICIOS, COMIDAS:COMIDAS, EVITA:EVITA };
+  window.FITAPP_GEN = { porqueRutina:porqueRutina, porqueComida:porqueComida, porqueHTML:porqueHTML, texto:texto, vale:function(q, no){ var v = ESTILO[q.estilo] || []; return function(x){ return !(GUSTO[x]||[]).every(function(k){ return v.indexOf(k) >= 0 || (no||[]).some(function(a){ return EVITA[a] === F[k][5]; }); }); }; }, item:item, porNombre:porNombre, parecidos:parecidos, GUSTO:GUSTO, rutina:rutina, plan:plan, siguiente:siguiente, disponibles:disponibles, descartados:descartados, alto:alto, salud:salud, lesiones:lesiones, conCuidado:conCuidado, nivel:nivel, EJERCICIOS:EJERCICIOS, COMIDAS:COMIDAS, EVITA:EVITA };
 })();

@@ -30,9 +30,16 @@
 
   // Cada acceso vive en la sección donde se usa
   function irA(p){ return function(){ window.irAPagina(p); }; }
+  function porque(cual){ return function(){
+    var id = window.ALUMNO_ID, a = window.db.getAlumnoPorId(id), i = window.db.getDato(id, "intake") || {}, mc = window.db.getDato(id, "mi_comida"), G = window.FITAPP_GEN, plan = window.db.getPlanPorId(a.plan_alimentacion_id);
+    if(mc && mc.plan && plan && plan.id === mc.plan.id) i = Object.assign({}, i, { comida:mc.r, alergias:mc.r.alergias });
+    var l = cual === "rutina" ? G.porqueRutina(i, window.db.getRutinaPorId(a.rutina_id)) : G.porqueComida(i, plan, i.gasto_estimado);
+    window.IOS.hoja("<h1>" + (cual === "rutina" ? "Esta rutina es para ti" : "Este menú es para ti") + "</h1><p class='sub'>Sale de lo que respondiste.</p>" + G.porqueHTML(l), { titulo:"Por qué", alta:true });
+  }; }
   var ABRE = {
+    "mas-btn-pqr":porque("rutina"), "mas-btn-pqc":porque("comida"),
     "mas-btn-tecnica":irA("videos"), "mas-btn-cardio":irA("cardio"), "mas-btn-fotos":irA("fotos"), "mas-btn-editar":irA("editar"),
-    "mas-btn-gimnasio":function(){ window.Gimnasios.abrir(); }, "mas-btn-comida":function(){ window.Comida.encuesta(); }, "mas-btn-cambio":function(){ window.Cambio.abrir(); },
+    "mas-btn-gimnasio":function(){ window.Gimnasios.abrir(); }, "mas-btn-comida":function(){ window.Comida.encuesta(); }, "mas-btn-gustos":function(){ window.Gustos.abrir(); }, "mas-btn-cambio":function(){ window.Cambio.abrir(); },
     // Rehacer el plan: el diagnóstico abre con sus respuestas de antes ya marcadas
     "mas-btn-plan":function(){
       var id = window.ALUMNO_ID;
@@ -44,11 +51,12 @@
   window.Accesos = { html:function(lugar){
     var a = window.db.getAlumnoPorId(window.ALUMNO_ID) || {}, g = window.Gimnasios.mio();
     if(lugar === "entrena") return grupo("Tu entrenamiento", [
+      a.auto && window.db.getRutinaPorId(a.rutina_id) && fila("check", "#1D1F1B", "Por qué esta rutina", "mas-btn-pqr"),
       fila("video", "#B23A2E", "Ejercicios por músculo", "mas-btn-tecnica"),
       fila("building", "#1F5FBF", "Mi gimnasio", "mas-btn-gimnasio", g ? g.nombre : "Elegir"),
       a.auto && fila("target", "#5B7300", "Cambiar mi entreno", "mas-btn-plan"),
       fila("shoe", "#B3365B", "Pasos y cardio", "mas-btn-cardio") ]);
-    if(lugar === "nutricion") return grupo("", [ fila("plato", "#C2570C", "Cambiar mi comida", "mas-btn-comida") ]);
+    if(lugar === "nutricion") return grupo("", [ a.auto && window.db.getPlanPorId(a.plan_alimentacion_id) && fila("check", "#1D1F1B", "Por qué este menú", "mas-btn-pqc"), window.db.getPlanPorId(a.plan_alimentacion_id) && fila("edit", "#C2570C", "Escribir qué me gusta y qué no", "mas-btn-gustos"), fila("plato", "#8A6A1F", "Encuesta de comida", "mas-btn-comida") ]);
     return grupo("Tu cuerpo", [
       fila("person", "#6B3FA0", "Mi cambio", "mas-btn-cambio"),
       fila("camera", "#1F7A8C", "Fotos de progreso", "mas-btn-fotos"),
