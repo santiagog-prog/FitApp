@@ -106,6 +106,7 @@
       i = (i+1) % l.length; var d = window.Demo.de(l[i].nombre);
       bs.forEach(function(b, k){ b.className = k < i ? "ya" : k === i ? "va" : ""; });
       n.textContent = l[i].nombre; v.poster = d.foto; v.src = d.url; v.muted = true; v.loop = true;
+      v.ontimeupdate = function(){ if(v.currentTime > 2.05) v.currentTime = 0; };
       var p = v.play(); if(p && p.catch) p.catch(function(){}); // con ahorro de batería queda la foto
       setTimeout(sigue, 4400);
     }
@@ -182,6 +183,7 @@
     var html = "<div class='hi' style='padding:14px 0 40px;'>";
     html += "<div class='hi-s'><small>" + fechaLegible + "</small><h1>" + saludoHora() + ", " + window.IOS.esc((alumno.nombre||"").split(" ")[0]) + "</h1>" + (racha2 > 1 ? "<span>" + racha2 + " entrenos seguidos</span>" : "") + "</div>";
 
+    var parte = { cab:html }; function corta(k){ parte[k] = html; html = ""; } html = "";
     // ── Strip 7 días de la semana con fechas reales ──────
     (function(){
       var hoyD    = new Date();
@@ -212,17 +214,18 @@
       html += "</div><div id='detalle-dia-home' hidden style='margin:0 20px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;'></div>";
     })();
 
-    html += window.Sueno.tarjeta();
+    corta("semana"); html += window.Sueno.tarjeta(); corta("sueno");
     // ── ANILLOS DE HOY ───────────────────────────────────
     var metaK = planObj ? +planObj.calorias_objetivo || 0 : 0, metaP = window.db.metaDe(alumno.id, "pasos");
     var lunes = new Date(hoy); lunes.setDate(hoy.getDate() - (hoy.getDay()+6)%7); var desdeL = window.db.fechaDe(lunes);
     var porSem = rutina ? rutina.dias.filter(function(d){ return d.tipo !== "descanso"; }).length : 0, estaSem = registros.filter(function(x){ return x.fecha >= desdeL && x.fecha <= fechaHoyStr; }).length;
     var pasosHoy = window.Pasos.hoy();
-    ANI = [{ k:"entreno", c:"#A9BE00", n:"Entrenos", v:estaSem, m:porSem, u:porSem ? "de " + porSem + " esta semana" : "esta semana", ir:"agenda" }, { k:"comida", c:"#F08A00", n:"Comida", v:kcalHoy2, m:metaK, u:metaK ? "de " + metaK.toLocaleString("es-EC") + " kcal" : "kcal", ir:"nutricion" }, { k:"pasos", c:"#E8305A", n:"Pasos", v:pasosHoy, m:metaP, u:"de " + metaP.toLocaleString("es-EC"), ir:"cardio" }];
+    ANI = [{ k:"entreno", c:"#A9BE00", n:"Entrenos", v:estaSem, m:porSem, u:porSem ? "de " + porSem + " esta semana" : "esta semana", ir:"agenda" }, { k:"comida", c:"#1D1F1B", n:"Comida", v:kcalHoy2, m:metaK, u:metaK ? "de " + metaK.toLocaleString("es-EC") + " kcal" : "kcal", ir:"nutricion" }, { k:"pasos", c:"#8E9488", n:"Pasos", v:pasosHoy, m:metaP, u:"de " + metaP.toLocaleString("es-EC"), ir:"cardio" }];
     html += "<section class='an' aria-label='Tu día'><div class='an-f'><svg viewBox='0 0 120 120' aria-hidden='true'>" + ANI.map(function(a, k){ var R = 53 - k*14; return "<g fill='none' stroke='" + a.c + "' stroke-width='11.500' stroke-linecap='round' transform='rotate(-90 60 60)'><circle cx='60' cy='60' r='" + R + "' opacity='.16'/><circle cx='60' cy='60' r='" + R + "' pathLength='100' class='an-a' data-k='" + a.k + "'/></g>"; }).join("") + "</svg><div class='an-l'>" +
       ANI.map(function(a){ return "<button class='home-sec-tile' data-tab='" + a.ir + "'><i style='background:" + a.c + "'></i><small>" + a.n + "</small><b data-v='" + a.k + "'" + (a.k === "pasos" ? " id='pasos-inicio'" : "") + ">" + a.v.toLocaleString("es-EC") + "</b><small>" + a.u + "</small></button>"; }).join("") + "</div></div>" +
       "<button class='pv' id='btn-pasos'><i></i><span><b></b><small></small></span><em>Activar</em></button></section>";
 
+    corta("anillos");
     // ── LA BASE: ejercicio, comida, descanso y hábitos ──
     var habs = window.db.getHabitos(alumno.id) || [], habOk = (window.db.getHabitosCompletadosHoy(alumno.id, fechaHoyStr) || []).length, su = window.Sueno.resumen();
     function pilar(k, t, d, x, ok, attr){ return "<button class='pi" + (ok ? " ok" : "") + "' " + attr + " style='background-image:url(../assets/fotos/" + k + ".webp)'><b>" + t + "</b><span>" + window.IOS.esc(d) + "</span><small>" + window.IOS.esc(x) + "</small></button>"; }
@@ -232,6 +235,7 @@
       pilar("descanso", "Descanso", su[0], su[1], window.Sueno.horas() >= 7, "data-pi='sueno'") +
       pilar("habitos", "Hábitos", habs.length ? habOk + " de " + habs.length + " hoy" : "Crea el primero", habs.length ? "Toca para marcar" : "Agua, leer, estirar", habs.length && habOk >= habs.length, "data-pi='habitos'") + "</section>";
 
+    corta("base");
     // ── Semana en la que suele dejarlo: se le baja la vara ──
     var intake = window.db.getDato(alumno.id, "intake") || {};
     var semana = alumno.fecha_inicio ? Math.floor((new Date(fechaHoyStr) - new Date(alumno.fecha_inicio))/6048e5) + 1 : 0;
@@ -258,8 +262,8 @@
       html += "<button class='hm' id='btn-ir-rutina'><small>Hoy</small><h2>" + (rutina ? "Descanso" : "Tu rutina está en camino") + "</h2>" + (prox ? "<small style='margin-top:6px'>" + prox.cuando + ": " + prox.dia.nombre + "</small>" : "") + "</button>";
     }
 
-    html += window.Gimnasios.tarjeta();
-    if(window.Avisos) html += window.Avisos.tarjeta();
+    corta("entreno"); html += window.Gimnasios.tarjeta(); corta("gym");
+    if(window.Avisos) html += window.Avisos.tarjeta(); corta("avisos");
 
     // ── Comida que sigue: comerla o cambiarla sin salir de aquí ──
     var comidos = nutriHoy.comidos || {}, hace2 = window.db.fechaHoy() && new Date(hoy - 72e5), hora = hace2.getDate() !== hoy.getDate() ? "00:00" : pad2(hace2.getHours()) + ":" + pad2(hace2.getMinutes());
@@ -268,10 +272,10 @@
     var sig = faltan.filter(function(k){ return (planObj.comidas[k].hora || "") >= hora; })[0]; if(sig === undefined) sig = faltan[faltan.length-1];
     if(sig !== undefined){
       var co = planObj.comidas[sig], pl = platoDe(sig);
-      html += "<section class='hm cm'><button class='cm-t home-sec-tile' data-tab='nutricion'><small>" + co.nombre + (co.hora ? ", " + co.hora : "") + "</small><h2>" + window.Platos.nombre(pl) + "</h2><small>" + window.FITAPP_GEN.texto(pl.alimentos) + ". " + (pl.calorias_total||0) + " kcal</small></button><div class='cm-l'>" + (window.Gustos.tiene(pl.nombre) ? "<button data-receta='" + sig + "_" + ((nutriHoy.opciones||{})[sig] || 0) + "'>Cómo se hace</button>" : "") + "<button id='cm-gu'>No me gusta esto</button><button data-escaner>Escanear producto</button></div>" +
-        "<div class='cm-b'>" + ((co.opciones||[]).length > 1 ? "<button id='cm-otro'>Ver otros " + (co.opciones.length-1) + "</button>" : "") + "<button id='cm-ya'>Ya lo comí</button></div></section>";
+      html += "<section class='hm cm'><button class='cm-t home-sec-tile' data-tab='nutricion'><small>" + co.nombre + (co.hora ? ", " + co.hora : "") + "</small><h2>" + window.Platos.nombre(pl) + "</h2><small>" + window.FITAPP_GEN.texto(pl.alimentos) + ". " + (pl.calorias_total||0) + " kcal</small></button><div class='cm-b'>" + (window.Gustos.tiene(pl.nombre) ? "<button class='rc-v' data-receta='" + sig + "_" + ((nutriHoy.opciones||{})[sig] || 0) + "'>" + window.icono("chef", 20) + "Cómo se hace</button>" : "") + "<button id='cm-ya'>Ya lo comí</button></div>" +
+        "<div class='cm-l'>" + ((co.opciones||[]).length > 1 ? "<button id='cm-otro'>Cambiar plato</button>" : "") + "<button id='cm-gu'>No me gusta</button><button data-escaner>Escanear</button></div></section>";
     } else html += "<button class='hm home-sec-tile' data-tab='nutricion'><small>Tu comida</small><h2>" + (planObj ? "Hoy ya comiste todo" : "Anota lo que comes") + "</h2></button>";
-    html += window.Ayuda.tarjeta();
+    corta("comida"); html += window.Ayuda.tarjeta(); corta("ayuda");
     var agua = nutriHoy.agua || 0;
     html += "<section class='hm ag'><span><small>Agua</small><h2 id='ag-t'>" + agua + " de 8 vasos</h2></span><button id='ag-mas' aria-label='Sumar un vaso de agua'><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.400' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg></button><div class='ag-v'>" + [0,1,2,3,4,5,6,7].map(function(k){ return "<i class='" + (k < agua ? "si" : "") + "'></i>"; }).join("") + "</div></section>";
 
@@ -288,7 +292,10 @@
       html += "<button class='hm home-sec-tile' data-tab='evolucion'><span class='hm-cab'><span><small>Tu plan</small><h2>" + (rutina.duracion_semanas||8) + " semanas</h2></span><span style='text-align:right'><b>" + hechos + "</b><small>de " + total + " entrenos</small></span></span>" +
         "<div class='hm-barra'><i style='width:" + hechos/total*100 + "%'></i></div></button>";
     }
-    html += "</div>";
+    corta("resto");
+    // El ojo entra arriba a la izquierda y casi todo se mira en las dos primeras pantallas:
+    // primero lo que toca hacer, luego cómo vas, y al final lo de consultar
+    html = ["cab","sueno","entreno","comida","anillos","semana","base","gym","ayuda","avisos","resto"].map(function(k){ return parte[k]; }).join("") + "</div>";
 
     page.innerHTML = html;
     if(window.Avisos) window.Avisos.enlazar(page);

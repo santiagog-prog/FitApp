@@ -158,7 +158,7 @@
       diasInfo.push({ d:d, key:key });
       var tareasDia = tareasDelDia(alumno, rutina, registros, key);
       var dots = tareasDia.map(function(t){
-        return "<span class='dp-dot' style='background:" + (t.done ? t.color : "var(--surface3)") + ";'></span>";
+        return "<span class='dp-dot' style='background:" + (t.done ? "var(--accent-text)" : "var(--surface3)") + ";'></span>";
       }).join("");
 
       html += "<div class='dia-pill" + (sel?" selected":"") + (esHoy?" today":"") + "' data-key='" + key + "'>" +
@@ -173,7 +173,7 @@
     var rachaAct = window.db.calcularRacha ? window.db.calcularRacha(alumno.id) : 0;
     var metaSemana = diasInfo.filter(function(di){ var dr=getDiaRutinaEfectivo(alumno, rutina, di.key); return dr && dr.tipo !== "descanso"; }).length;
     var esHoySel = state.selectedDate === fechaKey(new Date());
-    html += "<div style='margin:0 16px 14px;background:var(--surface);border-radius:16px;padding:14px 16px;border:1px solid var(--border);box-shadow:var(--shadow-card);'>" +
+    var avance = "<div style='margin:0 16px 14px;background:var(--surface);border-radius:16px;padding:14px 16px;border:1px solid var(--border);box-shadow:var(--shadow-card);'>" +
       "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;'>" +
         "<div style='font-size:13px;font-weight:700;color:var(--text);'>Progreso semanal</div>" +
         "<div style='display:flex;align-items:center;gap:12px;'>" +
@@ -205,22 +205,8 @@
         var tieneOverride = (function(){
           try{ return localStorage.getItem("fitapp_rutina_override_"+alumno.id+"_"+state.selectedDate) !== null; }catch(e){ return false; }
         })();
-        html += "<div class='actividad-row" + (t.done ? " completada" : "") + "' id='ag-act-rutina'>" +
-          "<div class='act-icon " + (t.done ? "ok" : "pendiente") + "'>" +
-            (t.done
-              ? "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#34C759' stroke-width='2.5' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>"
-              : "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#FF9500' stroke-width='2' stroke-linecap='round'><path d='M6 4v16M18 4v16M6 12h12M2 7h4M18 7h4M2 17h4M18 17h4'/></svg>") +
-          "</div>" +
-          "<div class='act-body'>" +
-            "<div class='act-nombre" + (t.done?" done":"") + "'>" + t.diaRutina.nombre + (tieneOverride ? " <span style='font-size:10px;color:var(--accent-text);background:rgba(var(--accent-rgb),0.15);padding:2px 6px;border-radius:50px;'>cambiado</span>" : "") + "</div>" +
-            "<div class='act-estado'>" + (t.done ? "Completado ✓" : t.diaRutina.ejercicios.length + " ejercicios · Toca para empezar") + "</div>" +
-          "</div>" +
-          "<span class='act-arrow'>›</span>" +
-        "</div>" +
-        "<button id='ag-cambiar-rutina' style='display:flex;align-items:center;gap:8px;width:calc(100% - 32px);margin:0 16px 4px;padding:10px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;color:var(--text-muted);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;touch-action:manipulation;'>" +
-          "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><path d='M17 1l4 4-4 4'/><path d='M3 11V9a4 4 0 014-4h14'/><path d='M7 23l-4-4 4-4'/><path d='M21 13v2a4 4 0 01-4 4H3'/></svg>" +
-          (tieneOverride ? "Restaurar rutina del día" : (esHoySel ? "Cambiar rutina de hoy" : "Cambiar rutina de este día")) +
-        "</button>";
+        html += "<button class='pi an2 ent" + (t.done ? " ok" : "") + "' id='ag-act-rutina' style='background-image:url(../assets/fotos/ejercicio.webp)'><small>" + (esHoySel ? "Tu entreno de hoy" : "Entreno") + (tieneOverride ? ", cambiado" : "") + "</small><b>" + window.IOS.esc(t.diaRutina.nombre) + "</b><small>" + (t.done ? "Completado" : t.diaRutina.ejercicios.length + " ejercicios") + "</small>" + (t.done ? "" : "<em>" + (esHoySel ? "Empezar" : "Ver ejercicios") + "</em>") + "</button>" +
+          "<button class='ent-c' id='ag-cambiar-rutina'>" + (tieneOverride ? "Volver a la rutina del día" : (esHoySel ? "Cambiar rutina de hoy" : "Cambiar rutina de este día")) + "</button>";
       } else if(t.tipo === "nutricion"){
         html += foto("comida", "ag-act-nutricion", "Plan de alimentación", t.done ? "Ya anotaste comida" : "Tu menú de hoy y cómo se hace", t.done);
       } else if(t.tipo === "pasos"){
@@ -228,7 +214,7 @@
         html += foto("caminar", "ag-act-pasos", "Caminar", "<span" + (esHoySel ? " id='pasos-entrena'" : "") + ">" + pv.toLocaleString("es-EC") + "</span> de " + t.meta.toLocaleString("es-EC") + " pasos", pv >= t.meta, Math.min(100, pv/t.meta*100));
       }
     });
-    html += "</div>";
+    html += "</div>" + avance;
 
     if(!rutina){
       html += "<div class='actividad-row'><div class='act-icon pendiente'>" + window.icono('pesa') + "</div>" +

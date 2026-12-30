@@ -39,19 +39,17 @@
   function insta(x){ x = String(x||"").trim(); return !x ? "" : /instagram\.com/i.test(x) ? url(x) : "https://www.instagram.com/" + encodeURIComponent(x.replace(/^@/, "")); }
   function digitos(t){ return String(t||"").split(/[;,]/)[0].replace(/\D/g, ""); }
 
-  // ── BUSCAR ── primero los que están cerca; los países solo si no hay permiso de ubicación
+  // ── BUSCAR ── los que están cerca; si no hay ubicación, pregunta la ciudad
   function abrir(){ var g = mio(); if(g) panel(); else buscar(); }
   function buscar(){
-    var yo = null, cerca = [], datos = [], reloj, vez = 0, pais = "EC";
-    try { pais = localStorage.getItem("fitapp_pais") || "EC"; } catch(e){}
-    var h = window.IOS.hoja("<div id='gy-p' class='ch' hidden>" + PAISES.map(function(p){ return "<button data-p='" + p[0] + "'>" + p[1] + "</button>"; }).join("") + "</div><input class='bs' type='search' enterkeyhint='search' autocomplete='off' aria-label='Nombre del gimnasio' placeholder='Nombre del gimnasio' maxlength='60'><div id='gy-l' aria-live='polite'></div><p class='gl-n' style='padding:0 22px'>Tu ubicación no se guarda. Al mapa solo le llega tu zona aproximada. Lugares: © colaboradores de OpenStreetMap</p>", { titulo:"Gimnasios cerca de ti", alta:true, izq:"Cancelar" });
-    var q = h.cuerpo.querySelector(".bs"), l = h.cuerpo.querySelector("#gy-l"), chs = h.cuerpo.querySelector("#gy-p");
-    function chips(){ h.cuerpo.querySelectorAll("[data-p]").forEach(function(b){ b.classList.toggle("si", b.dataset.p === pais); b.setAttribute("aria-pressed", b.dataset.p === pais); }); }
+    var yo = null, cerca = [], datos = [], reloj, vez = 0, pide1 = 0;
+    var h = window.IOS.hoja("<input class='bs' type='search' enterkeyhint='search' autocomplete='off' aria-label='Nombre del gimnasio' placeholder='Nombre del gimnasio' maxlength='60'><div id='gy-l' aria-live='polite'></div><p class='gl-n' style='padding:0 22px'>Tu ubicación no se guarda. Al mapa solo le llega tu zona aproximada. Lugares: © colaboradores de OpenStreetMap</p>", { titulo:"Gimnasios cerca de ti", alta:true, izq:"Cancelar" });
+    var q = h.cuerpo.querySelector(".bs"), l = h.cuerpo.querySelector("#gy-l");
     h.cuerpo.addEventListener("click", function(e){
-      var p = e.target.closest("[data-p]"), g = e.target.closest("[data-g]");
+      var g = e.target.closest("[data-g]"), z = e.target.closest("[data-z]");
       if(e.target.closest("[data-ubi]")) ubicar();
-      if(p){ pais = p.dataset.p; try { localStorage.setItem("fitapp_pais", pais); } catch(x){} chips(); ir(); }
-      if(g){ var d = g.dataset.g === "mano" ? { nombre:q.value.trim(), lugar:"", pais:yo ? "" : pais } : datos[+g.dataset.g]; h.cerrar(); nuevo(d); }
+      if(z) zona(ciudades[+z.dataset.z]);
+      if(g){ var d = g.dataset.g === "mano" ? { nombre:q.value.trim(), lugar:"", pais:"" } : datos[+g.dataset.g]; h.cerrar(); nuevo(d); }
     });
     q.addEventListener("input", function(){ clearTimeout(reloj); if(yo) filtra(); reloj = setTimeout(ir, 450); });
 
@@ -67,30 +65,59 @@
     function pide(u){ return fetch("https://photon.komoot.io/" + u).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(lee); }
     function filtra(){ var t = plano(q.value.trim()); datos = (t ? cerca.filter(function(d){ return t.split(/\s+/).every(function(p){ return plano(d.nombre + " " + d.lugar).indexOf(p) >= 0; }); }) : cerca).slice(0, 40); lista(datos.length ? "" : t ? "No lo veo cerca de ti." : "No encontré gimnasios cerca. Escribe el nombre."); }
 
+    var ciudades = [], AYUDA = /iPhone|iPad/.test(navigator.userAgent) ?
+      "En tu iPhone: Ajustes, Privacidad y seguridad, Localización. Actívala y, en Sitios web de Safari, elige «Al usar la app»." :
+      "En tu celular: toca el candado junto a la dirección, Permisos, Ubicación, Permitir. Si abres FitApp desde tu inicio, mantén apretado su ícono, Información, Permisos.";
+    // Si el permiso ya fue negado, el navegador falla al instante y no vuelve a preguntar: hay que decirlo y dar otra salida
     function ubicar(){
-      if(!navigator.geolocation){ sinPermiso(); return; }
+      var mio1 = ++pide1, fin = false;
+      function mal(c){ if(fin || mio1 !== pide1) return; fin = true; sinPermiso(c); }
+      if(!navigator.geolocation){ mal(1); return; }
       datos = []; l.innerHTML = "<p class='sub'>Buscando dónde estás. Si te pregunta, toca Permitir.</p>";
-      navigator.geolocation.getCurrentPosition(function(p){
-        if(!h.el.isConnected) return;
-        yo = { lat:p.coords.latitude, lon:p.coords.longitude }; chs.hidden = true; var mia = ++vez;
-        cerca = mide(PROPIOS); if(cerca.length) filtra();
-        pide("reverse?lat=" + yo.lat.toFixed(2) + "&lon=" + yo.lon.toFixed(2) + "&radius=10&limit=50&osm_tag=leisure:fitness_centre").then(function(L){ if(mia !== vez) return; cerca = mide(junta(PROPIOS.concat(L))); filtra(); }).catch(function(){ if(mia === vez){ filtra(); if(!cerca.length) lista("No pudimos buscar ahora. Escribe el nombre y agrégalo."); } });
-      }, sinPermiso, { timeout:12000, maximumAge:6e4 });
+      function bien(p){ if(mio1 !== pide1 || !h.el.isConnected) return; fin = true; cercaDe(p.coords.latitude, p.coords.longitude); }
+      navigator.geolocation.getCurrentPosition(bien, function(e){
+        if(e.code === 1){ mal(1); return; }
+        navigator.geolocation.getCurrentPosition(bien, function(x){ mal(x.code); }, { enableHighAccuracy:true, timeout:9000, maximumAge:6e5 });
+      }, { timeout:7000, maximumAge:6e5 });
+      // A veces el teléfono no contesta nada
+      setTimeout(function(){ mal(3); }, 18000);
     }
-    function sinPermiso(){ if(!h.el.isConnected) return; yo = null; datos = []; chs.hidden = false; chips(); lista("Sin tu ubicación no sé cuáles tienes cerca. Dale permiso, o escribe el nombre y tu ciudad.", "Usar mi ubicación"); }
+    function cercaDe(lat, lon){
+      yo = { lat:lat, lon:lon }; var mia = ++vez; l.innerHTML = "<p class='sub'>Buscando gimnasios</p>";
+      cerca = mide(PROPIOS); if(cerca.length) filtra();
+      pide("reverse?lat=" + yo.lat.toFixed(2) + "&lon=" + yo.lon.toFixed(2) + "&radius=10&limit=50&osm_tag=leisure:fitness_centre").then(function(L){ if(mia !== vez) return; cerca = mide(junta(PROPIOS.concat(L))); filtra(); }).catch(function(){ if(mia === vez){ filtra(); if(!cerca.length) lista("No pudimos buscar ahora. Escribe el nombre y agrégalo."); } });
+    }
+    function zona(c){ pide1++; q.value = ""; try { localStorage.setItem("fitapp_zona", JSON.stringify(c)); } catch(e){} cercaDe(c.lat, c.lon); }
+    function sinPermiso(c){
+      if(!h.el.isConnected) return; var z; try { z = JSON.parse(localStorage.getItem("fitapp_zona")); } catch(e){}
+      if(z && z.lat && !yo && !sinPermiso.ya){ sinPermiso.ya = 1; zona(z); return; }
+      yo = null; datos = []; ciudades = [];
+      l.innerHTML = "<div class='gy-z'><b>¿En qué ciudad estás?</b><form><input type='search' enterkeyhint='search' autocomplete='address-level2' aria-label='Tu ciudad' placeholder='Cuenca' maxlength='50'><button class='bt'>Buscar</button></form><div id='gy-c'></div></div>" +
+        "<div class='gy-u'><b>" + (c === 1 ? "Tu celular tiene bloqueada la ubicación" : "Tu celular no respondió dónde estás") + "</b><p>" + (c === 1 ? AYUDA : "Revisa que la ubicación esté encendida e intenta otra vez.") + "</p><button data-ubi>Probar otra vez</button></div>";
+      l.querySelector("form").onsubmit = function(e){
+        e.preventDefault(); var i = this.querySelector("input"), t = i.value.trim(), d = l.querySelector("#gy-c"); if(t.length < 2){ i.focus(); return; } i.blur(); d.innerHTML = "<p class='sub'>Buscando</p>";
+        fetch("https://photon.komoot.io/api/?limit=8&layer=city&q=" + encodeURIComponent(t)).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(r){
+          var ec = /Guayaquil/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || ""), v = {};
+          ciudades = (r.features||[]).map(function(f){ var x = f.properties, g = f.geometry.coordinates; return { n:x.name, d:[x.state, x.country].filter(Boolean).join(", "), p:x.countrycode, lat:g[1], lon:g[0] }; }).filter(function(x){ var k = x.n + x.d; return x.n && !v[k] && (v[k] = 1); }).sort(function(a,b){ return ec ? (b.p === "EC") - (a.p === "EC") : 0; }).slice(0, 5);
+          if(!d.isConnected) return;
+          d.innerHTML = ciudades.length ? "<div class='gl-c'>" + ciudades.map(function(x,i){ return "<button class='gl-f sin' data-z='" + i + "'><span class='gl-x'>" + E(x.n) + "<small>" + E(x.d) + "</small></span>" + window.IOS.FL + "</button>"; }).join("") + "</div>" : "<p class='sub'>No la encontré. Revisa cómo está escrita.</p>";
+        }).catch(function(){ if(d.isConnected) d.innerHTML = "<p class='sub'>No pudimos buscar. Revisa tu internet.</p>"; });
+      };
+    }
     function ir(){
       var t = q.value.trim(), mia = ++vez;
-      if(t.length < 3){ if(yo) filtra(); else { datos = []; lista("", "Usar mi ubicación"); } return; }
+      if(t.length < 3){ if(yo) filtra(); else sinPermiso(3); return; }
+      if(!yo) pide1++;
       if(yo){
         // Solo su zona: unos 25 km a la redonda
         var a = +yo.lat.toFixed(2), o = +yo.lon.toFixed(2);
         pide("api/?limit=20&osm_tag=leisure:fitness_centre&bbox=" + [o-.23, a-.23, o+.23, a+.23].map(function(x){ return x.toFixed(2); }).join(",") + "&q=" + encodeURIComponent(t)).then(function(L){ if(mia !== vez) return; cerca = mide(junta(cerca.concat(L))); filtra(); }).catch(function(){});
         return;
       }
-      var p = PAISES.find(function(x){ return x[0] === pais; }); if(!datos.length) l.innerHTML = "<p class='sub'>Buscando</p>";
-      Promise.all(["", "gym "].map(function(a){ return pide("api/?limit=20&osm_tag=leisure:fitness_centre&q=" + encodeURIComponent(a + t + " " + p[2])); })).then(function(rs){
+      if(!datos.length) l.innerHTML = "<p class='sub'>Buscando</p>";
+      Promise.all(["", "gym "].map(function(a){ return pide("api/?limit=20&osm_tag=leisure:fitness_centre&q=" + encodeURIComponent(a + t)); })).then(function(rs){
         if(mia !== vez) return;
-        datos = junta(PROPIOS.filter(function(d){ return (!pais || pais === "EC") && plano(t).split(/\s+/).every(function(w){ return plano(d.nombre + " " + d.lugar).indexOf(w) >= 0; }); }).concat(rs[0], rs[1]).filter(function(d){ return !pais || d.pais === pais; })).slice(0, 25);
+        datos = junta(PROPIOS.filter(function(d){ return plano(t).split(/\s+/).every(function(w){ return plano(d.nombre + " " + d.lugar).indexOf(w) >= 0; }); }).concat(rs[0], rs[1])).slice(0, 25);
         lista(datos.length ? "" : "No está en el mapa. Agrégalo tú.");
       }).catch(function(){ if(mia === vez){ datos = []; lista("No pudimos buscar ahora. Puedes agregarlo tú."); } });
     }
@@ -175,7 +202,7 @@
   // Tarjeta destacada: en Inicio, Entrena y Perfil
   function tarjeta(siempre){
     var g = mio(), i = window.db.getDato(window.ALUMNO_ID, "intake") || {};
-    if(!g){ if(!siempre && /^Casa/.test(i.lugar_entreno||"")) return ""; return "<button class='gy gy-c' data-gy style='--f:url(../assets/ejercicios/prensa-de-piernas.jpg)'><small>Mi gimnasio</small><b>¿Dónde entrenas?</b><p>Tus clases, reservas y máquinas en un toque.</p><em>Ver los que están cerca</em></button>"; }
+    if(!g){ if(!siempre && /^Casa/.test(i.lugar_entreno||"")) return ""; return "<button class='gy gy-c' data-gy style='--f:url(../assets/fotos/gym.webp)'><small>Mi gimnasio</small><b>¿Dónde entrenas?</b><p>Tus clases, reservas y máquinas en un toque.</p><em>Ver los que están cerca</em></button>"; }
     var s = sigue(g); return "<button class='gy gy-c' data-gy><small>" + E(abierto(g) || "Mi gimnasio") + "</small><b>" + E(g.nombre) + "</b><p>" + E(s ? s.t + ", " + s.c : g.mis && g.mis.length ? g.mis.slice(0,3).join(", ") + (g.mis.length > 3 ? " y " + (g.mis.length-3) + " más" : "") : "Dime qué plan tienes") + "</p><em>" + (g.mis ? "Mis clases y reservas" : "Poner mi plan") + "</em></button>";
   }
   document.addEventListener("click", function(e){ if(e.target.closest && e.target.closest("[data-gy]")) abrir(); });

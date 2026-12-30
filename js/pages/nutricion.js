@@ -61,7 +61,7 @@
   }
 
   // Colores neutros consistentes con inicio.js
-  var COLOR_PROT = "#60A5FA", COLOR_CARB = "#FBBF24", COLOR_GRAS = "#A78BFA";
+  var COLOR_PROT = "#1D1F1B", COLOR_CARB = "#5A5F54", COLOR_GRAS = "#5A5F54";
 
   // ── ANILLO MACROS (3 colores, se llena progresivamente) ──
   var _anilloUid = 0;
@@ -200,7 +200,7 @@
         '</div>' +
         (elegida ? '<div class="ncb-kcal">' + (elegida.calorias_total || 0) + ' kcal</div>' : '') +
         window.IOS.FL +
-      '</div>' + (elegida && window.Gustos.tiene(elegida.nombre) ? '<button class="rc-b" data-receta="' + ci + '_' + (estado.opciones[ci]||0) + '">Cómo se hace</button>' : '') + (elegida && elegida.alimentos && elegida.alimentos.length ? '<button class="rc-b" data-nogusta="' + ci + '_' + (estado.opciones[ci]||0) + '">No me gusta esto</button>' : '');
+      '</div>' + (elegida && elegida.alimentos && elegida.alimentos.length ? '<div class="rc-f">' + (window.Gustos.tiene(elegida.nombre) ? '<button class="rc-v" data-receta="' + ci + '_' + (estado.opciones[ci]||0) + '">' + window.icono("chef", 20) + 'Cómo se hace</button>' : '') + '<button data-nogusta="' + ci + '_' + (estado.opciones[ci]||0) + '">No me gusta</button></div>' : '');
 
     // Los otros platos, siempre a la vista. Al terminar de comer ya no hacen falta
     var nOp = (comida.opciones||[]).length, comio = elegida && elegida.alimentos.length && elegida.alimentos.every(function(_, k){ return estado.comidos && estado.comidos[ci + "_" + k] === true; });
