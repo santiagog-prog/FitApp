@@ -6,5 +6,5 @@ window.FITAPP_CONFIG = {
   SUPABASE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmemhrY3V5b2NrbGh5aWl2ZGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzODU4NTIsImV4cCI6MjEwMDk2MTg1Mn0.HdyaeqCkMqpFxQALGC1PGIdXgfLVJ90gEZgcsMQtoLU",
   PRUEBA_DIAS: 7,      // días gratis que ofrece el diagnóstico; 0 = no ofrecer prueba
   PRECIO_MES: "",      // ej: "30". Vacío = no se muestra precio
-  WHATSAPP_COACH: ""   // con código de país y sin "+", ej: 5939XXXXXXXX
+  WHATSAPP_COACH: "593969067196"   // con código de país y sin "+", ej: 5939XXXXXXXX
 };
