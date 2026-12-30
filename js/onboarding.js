@@ -387,6 +387,16 @@
     }
   ];
 
+  // 33 preguntas cansan: quedan las que de verdad cambian la rutina.
+  // Lesiones, salud y medicación son obligatorias por seguridad.
+  var USAR = ["genero","fecha_nacimiento","doble_numero","objetivos","experiencia_gym","dias_disponibles","duracion_sesion",
+    "lugar_entreno","lesiones","condiciones_medicas","medicacion","alergias","alimentos_evitar","que_fallo"];
+  var OBLIGATORIAS = ["objetivos","experiencia_gym","dias_disponibles","lesiones","condiciones_medicas","medicacion"];
+  function claveDe(p){ return p.campo || p.tipo; }
+  PASOS = USAR.map(function(c){ return PASOS.find(function(p){ return claveDe(p) === c; }); }).filter(Boolean);
+  PASOS.forEach(function(p){ p.requerido = OBLIGATORIAS.indexOf(claveDe(p)) >= 0; });
+
+
   var SECCIONES = [];
   PASOS.forEach(function(p){
     if(SECCIONES.indexOf(p.seccion) === -1) SECCIONES.push(p.seccion);
@@ -395,6 +405,7 @@
   function getPct(){ return Math.round((_paso / PASOS.length) * 100); }
 
   function renderPaso(){
+    var bs = document.getElementById("ob-saltar"); if(bs) bs.style.visibility = PASOS[_paso].requerido ? "hidden" : "visible";
     var p = PASOS[_paso];
     var secIdx = SECCIONES.indexOf(p.seccion);
     var pct = getPct();
@@ -599,12 +610,20 @@
 
     // Actualizar nombre en el perfil del alumno
     if(_resp.nombre_completo){
-      try { window.db.updateAlumno(alumnoId, { nombre: _resp.nombre_completo.split(" ")[0], nombre_completo: _resp.nombre_completo }); } catch(e){}
+      try { window.db.updateAlumno(alumnoId, { nombre: _resp.nombre_completo.split(" ")[0], whatsapp: String(_resp.whatsapp||"").replace(/\D/g,"") || undefined, nombre_completo: _resp.nombre_completo }); } catch(e){}
     }
+
+    // Peso, altura, edad y género alimentan los cálculos de la app
+    var perfil = {};
+    if(parseFloat(_resp.peso_kg)){ perfil.peso_actual = perfil.peso_inicial = parseFloat(_resp.peso_kg); }
+    if(parseFloat(_resp.altura_cm)) perfil.altura = parseFloat(_resp.altura_cm);
+    if(_resp.genero) perfil.genero = Array.isArray(_resp.genero) ? _resp.genero[0] : _resp.genero;
+    if(_resp.fecha_nacimiento){ var ed = Math.floor((Date.now() - new Date(_resp.fecha_nacimiento)) / 31557600000); if(ed > 0 && ed < 110) perfil.edad = ed; }
+    if(Object.keys(perfil).length) window.db.updateAlumno(alumnoId, perfil);
 
     // Guardar intake completo
     try {
-      localStorage.setItem("fitapp_intake_"+alumnoId, JSON.stringify(intakeData));
+      window.db.setDato(alumnoId, "intake", intakeData);
       localStorage.setItem("fitapp_onboarding_done_"+alumnoId, "1");
     } catch(e){}
 
@@ -613,7 +632,7 @@
     if(_resp.cintura_cm || _resp.cadera_cm || _resp.pecho_cm){
       try {
         window.db.saveMedidas(alumnoId, {
-          fecha: new Date().toISOString().split("T")[0],
+          fecha: window.db.fechaHoy(),
           cintura: _resp.cintura_cm || null,
           cadera: _resp.cadera_cm || null,
           pecho: _resp.pecho_cm || null,
@@ -627,8 +646,8 @@
     contenido.innerHTML =
       "<div style='text-align:center;padding:20px 0;'>" +
         "<div style='font-size:80px;margin-bottom:20px;'>🎉</div>" +
-        "<div style='font-size:26px;font-weight:900;color:var(--text);margin-bottom:12px;'>¡Todo listo, " + (_resp.nombre_completo||"").split(" ")[0] + "!</div>" +
-        "<div style='font-size:15px;color:var(--text-muted);line-height:1.6;margin-bottom:32px;'>Tu coach ya tiene toda tu información.<br>En menos de 24h tendrás tu rutina y plan personalizados.</div>" +
+        "<div style='font-size:26px;font-weight:900;color:var(--text);margin-bottom:12px;'>¡Todo listo, " + (((window.db.getAlumnoPorId(alumnoId)||{}).nombre)||"") + "!</div>" +
+        "<div style='font-size:15px;color:var(--text-muted);line-height:1.6;margin-bottom:32px;'>Tu coach ya tiene toda tu información.<br>Si algo de tu rutina necesita cambios, te avisará aquí.</div>" +
         "<button id='ob-entrar' style='width:100%;height:56px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:manipulation;'>Entrar a la app →</button>" +
       "</div>";
     document.getElementById("ob-barra-abajo").style.display = "none";
@@ -646,7 +665,7 @@
     _overlay.innerHTML =
       "<style>" +
         "#ob-overlay{position:fixed;inset:0;background:var(--bg);z-index:99999;display:flex;flex-direction:column;overflow:hidden;}" +
-        "#ob-header{padding:calc(env(safe-area-inset-top,0px)+14px) 20px 0;flex-shrink:0;}" +
+        "#ob-header{padding:calc(env(safe-area-inset-top,0px) + 14px) 20px 0;flex-shrink:0;}" +
         "#ob-progress{height:4px;background:var(--surface3);border-radius:99px;margin-bottom:10px;overflow:hidden;}" +
         "#ob-pct{height:100%;background:#C8E000;border-radius:99px;transition:width .4s;}" +
         "#ob-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:0;}" +
@@ -662,7 +681,7 @@
         ".ob-opcion:active{transform:scale(0.96);}" +
         ".ob-escala-btn:active{transform:scale(0.93);}" +
         "#ob-hint{display:none;color:#FF453A;font-size:12px;font-weight:600;margin-top:12px;}" +
-        "#ob-barra-abajo{flex-shrink:0;padding:16px 20px calc(env(safe-area-inset-bottom,0px)+16px);background:var(--bg);border-top:1px solid var(--border);display:flex;gap:12px;align-items:center;}" +
+        "#ob-barra-abajo{flex-shrink:0;padding:16px 20px calc(env(safe-area-inset-bottom,0px) + 16px);background:var(--bg);border-top:1px solid var(--border);display:flex;gap:12px;align-items:center;}" +
         "#ob-atras{display:none;flex-shrink:0;width:48px;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:50%;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;color:var(--text);font-size:20px;}" +
         "#ob-continuar{flex:1;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:manipulation;}" +
         "#ob-saltar{flex-shrink:0;background:none;border:none;color:var(--text-muted);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;touch-action:manipulation;padding:8px;}" +
@@ -676,7 +695,7 @@
       "<div id='ob-barra-abajo'>" +
         "<button id='ob-atras'>←</button>" +
         "<button id='ob-continuar'>Continuar →</button>" +
-        "<button id='ob-saltar' id='ob-saltar'>Saltar</button>" +
+        "<button id='ob-saltar'>Saltar</button>" +
       "</div>";
 
     document.body.appendChild(_overlay);
@@ -716,7 +735,7 @@
     var alumnoId = window.db.getAlumnoActual();
     if(!alumnoId) return false;
     try {
-      if(localStorage.getItem("fitapp_onboarding_done_"+alumnoId)) return false;
+      if(window.db.getDato(alumnoId,"intake") || localStorage.getItem("fitapp_onboarding_done_"+alumnoId)) return false;
     } catch(e){ return false; }
     window.iniciarOnboarding();
     return true;

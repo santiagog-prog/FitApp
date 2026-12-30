@@ -50,7 +50,7 @@
     } else {
       html += "<div id='habitos-timeline' style='padding:0 20px;'></div>";
     }
-    html += "<button id='btn-nuevo-habito' style='width:calc(100% - 40px);margin:16px 20px;height:48px;background:rgba(200,224,0,0.08);color:#C8E000;border:1.5px dashed rgba(200,224,0,0.3);border-radius:14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;'>+ Nuevo hábito</button>";
+    html += "<button id='btn-nuevo-habito' style='width:calc(100% - 40px);margin:16px 20px;height:48px;background:rgba(200,224,0,0.08);color:var(--accent-text);border:1.5px dashed rgba(200,224,0,0.3);border-radius:14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;'>+ Nuevo hábito</button>";
     html += "</div>";
 
     // Vista Calendario (oculta)
@@ -100,10 +100,10 @@
             '<div style="font-size:15px;font-weight:600;' + (done?"color:var(--text-muted);text-decoration:line-through;":"color:var(--text);") + '">' + h.nombre + '</div>' +
             (racha > 1 ? '<div style="font-size:11px;color:var(--accent-text);margin-top:3px;">🔥 Racha: ' + racha + ' días</div>' : '') +
           '</div>' +
-          '<div class="habito-check-btn" data-hid="' + h.id + '" style="width:34px;height:34px;border-radius:50%;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' + (done?"background:#C8E000;":"border:2px solid var(--surface3);") + '">' +
+          '<div class="habito-check-btn" role="checkbox" aria-checked="' + done + '" aria-label="' + h.nombre + '" data-hid="' + h.id + '" style="width:44px;height:44px;border-radius:50%;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' + (done?"background:#C8E000;":"border:2px solid var(--surface3);") + '">' +
             (done ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>' : '') +
           '</div>' +
-          '<div class="habito-menu-btn" data-hid="' + h.id + '" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;opacity:.5;">' +
+          '<div class="habito-menu-btn" role="button" aria-label="Opciones" data-hid="' + h.id + '" style="width:36px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;opacity:.5;">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="var(--text-secondary)"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>' +
           '</div>' +
         '</div>' +
@@ -136,7 +136,7 @@
     window.db.toggleHabitoCheck(alumnoId, habitoId, fecha);
     var done = window.db.getHabitosCompletadosHoy(alumnoId, fecha).indexOf(habitoId) !== -1;
     if(done){
-      window.mostrarToast && window.mostrarToast("¡Hábito completado! ✅");
+      window.mostrarToast && window.mostrarToast("¡Hábito completado!");
       if(navigator.vibrate) navigator.vibrate(50);
     }
     var nuevas = window.db.checkMedallas ? window.db.checkMedallas(alumnoId) : [];
@@ -215,8 +215,8 @@
       var done = completadosHoy.indexOf(hab.id) !== -1;
       var color = HAB_COLORS[idx % HAB_COLORS.length];
       bloquesHTML +=
-        '<div style="position:absolute;top:' + topY + 'px;left:0;right:0;height:' + (PX_POR_HORA * 0.85) + 'px;background:' + (done ? color : "var(--surface2)") + ';border-left:3px solid ' + color + ';border-radius:0 8px 8px 0;padding:6px 10px;opacity:' + (done?"1":"0.7") + ';transition:all .3s;">' +
-          '<div style="font-size:12px;font-weight:700;color:' + (done?"#0A0A0A":"#FFF") + ';overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + hab.nombre + '</div>' +
+        '<div style="position:absolute;top:' + topY + 'px;left:0;right:0;height:' + (PX_POR_HORA * 0.85) + 'px;background:' + (done ? color : "var(--surface2)") + ';border:1.5px solid ' + color + ';border-radius:10px;padding:6px 10px;' + '">' +
+          '<div style="font-size:12px;font-weight:700;color:' + (done?"#0A0A0A":"var(--text)") + ';overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + hab.nombre + '</div>' +
           '<div style="font-size:10px;color:' + (done?"rgba(0,0,0,0.6)":"var(--text-muted)") + ';margin-top:2px;">' + horaStr + (done?" · ✓ completado":"") + '</div>' +
         '</div>';
     });
@@ -229,18 +229,6 @@
       : "";
 
     var html =
-      '<div style="padding:0 20px 8px;">' +
-        // Day selector chips
-        (function(){
-          var dias = ["Hoy","L","M","X","J","V","S"];
-          return '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;">' +
-            dias.map(function(d, i){
-              var activo = i === 0;
-              return '<div style="flex-shrink:0;height:32px;padding:0 14px;border-radius:99px;display:flex;align-items:center;font-size:12px;font-weight:700;background:' + (activo?"#C8E000":"var(--surface2)") + ';color:' + (activo?"#1C1C1E":"var(--text-muted)") + ';border:1px solid ' + (activo?"transparent":"var(--border)") + ';">' + d + '</div>';
-            }).join("") +
-          '</div>';
-        })() +
-      '</div>' +
       '<div style="position:relative;padding:0 20px;overflow-y:auto;max-height:70vh;-webkit-overflow-scrolling:touch;">' +
         '<div style="position:relative;height:' + totalPx + 'px;display:flex;">' +
           // Columna horas
@@ -265,7 +253,7 @@
       '<div class="modal-bottom-sheet">' +
       '<div class="modal-handle"></div>' +
       '<div id="mh-editar" style="padding:16px 0;font-size:16px;color:var(--text);cursor:pointer;display:flex;align-items:center;gap:12px;border-bottom:.5px solid var(--border);">' +
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="1.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Editar hábito</div>' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Editar hábito</div>' +
       '<div id="mh-eliminar" style="padding:16px 0;font-size:16px;color:#FF453A;cursor:pointer;display:flex;align-items:center;gap:12px;border-bottom:.5px solid var(--border);">' +
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF453A" stroke-width="1.5"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg>Eliminar hábito</div>' +
       '<div id="mh-cancelar" style="padding:16px 0;font-size:16px;color:var(--text-muted);cursor:pointer;text-align:center;margin-top:4px;">Cancelar</div>' +
@@ -300,7 +288,7 @@
       if(!nombre) return;
       var idx = habitos.findIndex(function(x){ return x.id===habitoId; });
       if(idx>=0){ habitos[idx].nombre=nombre; habitos[idx].hora_sugerida=hora; }
-      localStorage.setItem("fitapp_habitos_"+alumnoId, JSON.stringify(habitos));
+      if(idx>=0) window.db.saveHabito(alumnoId, habitos[idx]);
       modal.remove();
       window.mostrarToast && window.mostrarToast("✓ Hábito actualizado");
       window.init_habitos();
@@ -310,8 +298,7 @@
   function _eliminarHabito(habitoId){
     if(!confirm("¿Eliminar este hábito?")) return;
     var alumnoId = window.db.getAlumnoActual();
-    var habitos = (window.db.getHabitos(alumnoId)||[]).filter(function(x){ return x.id!==habitoId; });
-    localStorage.setItem("fitapp_habitos_"+alumnoId, JSON.stringify(habitos));
+    window.db.deleteHabito(alumnoId, habitoId);
     window.mostrarToast && window.mostrarToast("Hábito eliminado");
     window.init_habitos();
   }
@@ -334,9 +321,7 @@
       var nombre = (document.getElementById("new-hab-nombre").value||"").trim();
       var hora   = document.getElementById("new-hab-hora").value;
       if(!nombre) return;
-      var habitos = window.db.getHabitos(alumnoId)||[];
-      habitos.push({ id:"hab_"+Date.now(), nombre:nombre, hora_sugerida:hora, racha:0 });
-      localStorage.setItem("fitapp_habitos_"+alumnoId, JSON.stringify(habitos));
+      window.db.saveHabito(alumnoId, { id:window.db.generarId("hab"), nombre:nombre, icono:"default", hora_sugerida:hora, racha:0, creado:window.db.fechaHoy() });
       modal.remove();
       window.mostrarToast && window.mostrarToast("✓ Hábito creado");
       window.init_habitos();

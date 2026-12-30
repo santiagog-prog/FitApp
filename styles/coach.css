@@ -32,7 +32,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   border-left:3px solid transparent; transition:all .15s;
   font-family:inherit;
 }
-#coach-sidebar nav button:hover{ background:rgba(0,0,0,0.03); color:#1C1C1E; }
+@media (hover:hover) and (pointer:fine){ #coach-sidebar nav button:hover{ background:rgba(0,0,0,0.03); color:#1C1C1E; } }
 #coach-sidebar nav button svg{ width:18px; height:18px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 #coach-sidebar nav button .nav-emoji{ font-size:18px; line-height:1; flex-shrink:0; }
 #coach-sidebar nav button.active{
@@ -40,7 +40,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
 }
 #coach-sidebar .cs-foot{ padding:16px 20px; border-top:1px solid rgba(0,0,0,0.07); font-size:.82rem; color:#8E8E93; }
 #coach-sidebar .cs-foot a{ color:#8E8E93; text-decoration:none; }
-#coach-sidebar .cs-foot a:hover{ color:#5A8000; }
+@media (hover:hover) and (pointer:fine){ #coach-sidebar .cs-foot a:hover{ color:#5A8000; } }
 
 /* ── Main content ────────────────────────────────────────── */
 #coach-main{ flex:1; margin-left:240px; padding:28px 32px; max-width:1200px; }
@@ -58,16 +58,16 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
 .coach-table{ width:100%; border-collapse:collapse; font-size:.88rem; }
 .coach-table th{ text-align:left; color:#8E8E93; padding:8px; border-bottom:1px solid rgba(0,0,0,0.06); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.4px; }
 .coach-table td{ padding:9px 8px; border-bottom:1px solid rgba(0,0,0,0.05); color:#1C1C1E; }
-.coach-table tbody tr:hover{ background:rgba(0,0,0,0.02); }
+@media (hover:hover) and (pointer:fine){ .coach-table tbody tr:hover{ background:rgba(0,0,0,0.02); } }
 
 /* ── Buttons ─────────────────────────────────────────────── */
 .btn-coach{ background:#C8E000; color:#1C1C1E; border:none; border-radius:10px; padding:10px 18px; font-weight:700; cursor:pointer; font-size:.88rem; font-family:inherit; transition:transform .12s, box-shadow .12s; }
-.btn-coach:hover{ transform:translateY(-1px); box-shadow:0 4px 14px rgba(200,224,0,0.3); }
+@media (hover:hover) and (pointer:fine){ .btn-coach:hover{ transform:translateY(-1px); box-shadow:0 4px 14px rgba(200,224,0,0.3); } }
 .btn-coach:active{ transform:scale(0.96); }
 .btn-coach.secondary{ background:rgba(0,0,0,0.06); color:#1C1C1E; }
-.btn-coach.secondary:hover{ background:rgba(0,0,0,0.1); box-shadow:none; }
+@media (hover:hover) and (pointer:fine){ .btn-coach.secondary:hover{ background:rgba(0,0,0,0.1); box-shadow:none; } }
 .btn-coach.danger{ background:rgba(255,59,48,0.1); color:#FF3B30; border:1px solid rgba(255,59,48,0.2); }
-.btn-coach.danger:hover{ background:rgba(255,59,48,0.15); box-shadow:none; }
+@media (hover:hover) and (pointer:fine){ .btn-coach.danger:hover{ background:rgba(255,59,48,0.15); box-shadow:none; } }
 
 /* ── Alumnos ─────────────────────────────────────────────── */
 .alumnos-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }
@@ -76,7 +76,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   transition:transform .18s cubic-bezier(0.34,1.56,0.64,1), box-shadow .18s, border-color .18s;
   animation:cardIn .32s cubic-bezier(0.16,1,0.3,1) both;
 }
-.alumno-card:hover{ transform:translateY(-3px); box-shadow:0 8px 28px rgba(0,0,0,0.1); border-color:rgba(200,224,0,0.35); }
+@media (hover:hover) and (pointer:fine){ .alumno-card:hover{ transform:translateY(-3px); box-shadow:0 8px 28px rgba(0,0,0,0.1); border-color:rgba(200,224,0,0.35); } }
 .alumno-card:active{ transform:scale(0.97); }
 
 /* Quick action buttons light */
@@ -89,7 +89,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   color:#636366; font-size:12px; font-weight:700; cursor:pointer; font-family:inherit;
   touch-action:manipulation; transition:all .15s cubic-bezier(0.34,1.2,0.64,1);
 }
-.coach-fil:hover{ border-color:rgba(0,0,0,0.2); color:#1C1C1E; }
+@media (hover:hover) and (pointer:fine){ .coach-fil:hover{ border-color:rgba(0,0,0,0.2); color:#1C1C1E; } }
 .coach-fil.active{
   background:rgba(200,224,0,0.12); border-color:rgba(200,224,0,0.4); color:#5A8000;
   transform:scale(1.04);
@@ -101,7 +101,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   background:#F2F2F7; border:none; color:#636366; padding:9px 16px; border-radius:10px;
   cursor:pointer; font-size:.85rem; font-weight:600; transition:all .15s; font-family:inherit;
 }
-.coach-tabs button:hover{ background:rgba(0,0,0,0.07); color:#1C1C1E; }
+@media (hover:hover) and (pointer:fine){ .coach-tabs button:hover{ background:rgba(0,0,0,0.07); color:#1C1C1E; } }
 .coach-tabs button.active{ background:#C8E000; color:#1C1C1E; transform:scale(1.03); }
 
 /* ── Forms ───────────────────────────────────────────────── */
@@ -137,11 +137,11 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
 
 /* ── Dash face grid ──────────────────────────────────────── */
 .dash-alumno-face{ transition:transform .15s cubic-bezier(0.34,1.56,0.64,1); }
-.dash-alumno-face:hover{ transform:scale(1.12); }
+@media (hover:hover) and (pointer:fine){ .dash-alumno-face:hover{ transform:scale(1.12); } }
 
 /* ── Notif templates ─────────────────────────────────────── */
 .notif-tpl{ transition:all .15s; }
-.notif-tpl:hover{ background:#F2F2F7 !important; color:#1C1C1E !important; transform:scale(1.02); }
+@media (hover:hover) and (pointer:fine){ .notif-tpl:hover{ background:#F2F2F7 !important; color:#1C1C1E !important; transform:scale(1.02); } }
 
 /* ── Responsive ──────────────────────────────────────────── */
 @media(max-width:800px){
@@ -151,7 +151,7 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   #coach-sidebar nav button .nav-emoji{ font-size:22px; }
   #coach-main{ margin-left:64px; padding:18px; }
   .coach-grid-stats{ grid-template-columns:1fr 1fr; }
-  .alumnos-grid{ grid-template-columns:1fr; }
+  .alumnos-grid{ grid-template-columns:minmax(0,1fr); }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -193,4 +193,12 @@ body.coach-body{ background:#F2F2F7; color:#1C1C1E; min-height:100vh; font-famil
   background-size:600px 100%;
   animation:shimmerLight 1.4s infinite;
   border-radius:8px;
+}
+
+/* En celular las tablas se deslizan dentro de su tarjeta; la página no se mueve de lado */
+#coach-main{ min-width:0; }
+@media (max-width:760px){
+  .coach-table{ display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .alumno-card{ min-width:0; }
+  .coach-form input, .coach-form select, .coach-form textarea{ font-size:16px; }
 }

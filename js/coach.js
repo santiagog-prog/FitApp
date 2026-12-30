@@ -31,6 +31,16 @@
   }
   window.cerrarCoachModal = function(){ var o = document.getElementById("coach-modal-overlay"); if(o) o.remove(); };
 
+  function inicial(a){ return (a.nombre||"?").charAt(0).toUpperCase(); }
+  function nombreObjetivo(o){ return { perdida_grasa:"Perder grasa", ganancia_muscular:"Ganar músculo", mantenimiento:"Mantenerse" }[o] || (o||"—").replace(/_/g," "); }
+  function pesoDe(a){ var p = window.db.getPesos(a.id), kg = p.length ? p[p.length-1].kg : a.peso_actual; return kg ? kg + " kg" : "—"; }
+  function hace(a){ var d = diasSin(a); return d === 999 ? "Aún no empieza" : d <= 0 ? "Hoy" : d === 1 ? "Ayer" : "Hace " + d + " días"; }
+  // Días desde el último entreno; 999 si nunca ha entrenado
+  function diasSin(a){
+    var r = window.db.getRegistros(a.id);
+    return r.length ? Math.round((new Date(window.db.fechaHoy()+"T12:00") - new Date(r[r.length-1].fecha+"T12:00")) / 86400000) : 999;
+  }
+
   // ── DASHBOARD ────────────────────────────────────────────
   window.render_dashboard = function(){
     var alumnos = window.db.getAlumnos();
@@ -71,7 +81,7 @@
     alumnos.forEach(function(a){
       var regs = window.db.getRegistros(a.id);
       var ultimaFecha = regs.length ? regs[regs.length-1].fecha : null;
-      var diasSin = ultimaFecha ? Math.round((new Date()-new Date(ultimaFecha))/86400000) : 999;
+      var diasSin = ultimaFecha ? Math.round((new Date()-new Date(ultimaFecha+"T12:00"))/86400000) : 999;
       var activo = diasSin <= 3;
       var statusColor = activo ? "#34C759" : (diasSin > 7 ? "#FF453A" : "#FF9500");
       var fotos = window.db.getFotos(a.id);
@@ -81,7 +91,7 @@
           '<div style="position:relative;">' +
             (fotoUrl
               ? '<img src="'+fotoUrl+'" style="width:48px;height:48px;border-radius:50%;object-fit:cover;border:2.5px solid '+statusColor+';">'
-              : '<div style="width:48px;height:48px;border-radius:50%;background:rgba(200,224,0,0.12);border:2.5px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#5A8000;">'+a.nombre[0].toUpperCase()+'</div>')+
+              : '<div style="width:48px;height:48px;border-radius:50%;background:rgba(200,224,0,0.12);border:2.5px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#5A8000;">'+inicial(a)+'</div>')+
             '<div style="position:absolute;bottom:1px;right:1px;width:10px;height:10px;border-radius:50%;background:'+statusColor+';border:2px solid #F2F2F7;"></div>'+
           '</div>' +
           '<div style="font-size:10px;font-weight:700;color:#636366;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56px;">'+a.nombre+'</div>' +
@@ -93,31 +103,16 @@
     alumnos.forEach(function(a){
       var regs = window.db.getRegistros(a.id);
       var ultima = regs.length ? regs[regs.length-1].fecha : "—";
-      html += "<tr><td>" + a.nombre + " " + (a.apellido||"") + "</td><td>" + ultima + "</td><td>" + window.db.calcularRacha(a.id) + " días</td></tr>";
+      html += "<tr><td>" + a.nombre + " " + (a.apellido||"") + "</td><td>" + hace(a) + "</td><td>" + window.db.calcularRacha(a.id) + "</td></tr>";
     });
     html += "</table></div>";
 
-    var inactivos = alumnos.filter(function(a){
-      var regs = window.db.getRegistros(a.id);
-      if(regs.length === 0) return true;
-      var dias = (new Date() - new Date(regs[regs.length-1].fecha)) / 86400000;
-      return dias >= 3;
-    });
-    if(inactivos.length){
-      html += "<div class='coach-card'><h3 style='margin-bottom:12px;'>⚠️ +3 días sin entrenar</h3>";
-      inactivos.forEach(function(a){
-        html += "<div style='display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(0,0,0,0.06);'>" +
-          "<span>" + a.nombre + " " + (a.apellido||"") + "</span>" +
-          "<a class='btn-coach secondary' target='_blank' rel='noopener' href='https://wa.me/?text=" + encodeURIComponent("Hola " + a.nombre + ", ¿todo bien? Hace días que no te veo entrenar 💪") + "'>WhatsApp</a></div>";
-      });
-      html += "</div>";
-    }
     // Videos de técnica pendientes
     var pendientesHtml = "";
     var totalPend = 0;
     alumnos.forEach(function(alumno){
       var videos = [];
-      try { videos = JSON.parse(localStorage.getItem("fitapp_videos_tecnica_"+alumno.id)||"[]"); } catch(e){}
+      videos = window.db.getDato(alumno.id,"videos_tecnica")||[];
       videos.filter(function(v){ return !v.revisado; }).forEach(function(v){
         totalPend++;
         pendientesHtml += '<div style="background:#FFFFFF;border:1px solid rgba(0,0,0,0.07);border-radius:12px;padding:14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">' +
@@ -137,32 +132,27 @@
     var riesgoHtml = "";
     alumnos.forEach(function(a){
       var regs7  = window.db.getActividadReciente(a.id, 7);
-      var regs14 = window.db.getActividadReciente(a.id, 14);
       var regs28 = window.db.getActividadReciente(a.id, 28);
-      var promAnt = regs28.length / 4; // promedio semanal últimas 4 semanas
-      var pct = promAnt > 0 ? Math.round((1 - regs7.length / promAnt) * 100) : 0;
-      var diasSinEntreno = 0;
-      var allRegs = window.db.getRegistros(a.id);
-      if(allRegs.length){
-        diasSinEntreno = Math.round((new Date() - new Date(allRegs[allRegs.length-1].fecha)) / 86400000);
-      }
-      if(pct >= 30 || diasSinEntreno >= 5){
+      if(!window.db.getRegistros(a.id).length) return; // aún no empieza: no es abandono
+      var promAnt = regs28.length / 4;
+      var pct = promAnt >= 1 ? Math.round((1 - regs7.length / promAnt) * 100) : 0;
+      var diasSinEntreno = diasSin(a);
+      if(pct >= 50 || diasSinEntreno >= 4){
         var msg = "";
-        if(pct >= 50) msg = "Ha reducido su actividad un " + pct + "% en los últimos 7 días.";
-        else if(diasSinEntreno >= 7) msg = "Lleva " + diasSinEntreno + " días sin entrenar.";
-        else msg = "Actividad reducida " + pct + "% respecto a su media.";
+        if(diasSinEntreno >= 4) msg = "Lleva " + diasSinEntreno + " días sin entrenar.";
+        else msg = "Esta semana entrenó un " + pct + "% menos que su promedio.";
         var waTxt = encodeURIComponent("Hola " + a.nombre + ", ¿todo bien? Notamos que has bajado el ritmo últimamente. Aquí estamos para ayudarte 💪");
         riesgoHtml += '<div class="risk-card">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;">' +
             '<div class="risk-card-name">⚠️ ' + a.nombre + ' ' + (a.apellido||"") + '</div>' +
-            '<a class="btn-coach secondary" target="_blank" rel="noopener" href="https://wa.me/?text=' + waTxt + '" style="font-size:12px;padding:6px 12px;">WhatsApp</a>' +
+            '<a class="btn-coach secondary" target="_blank" rel="noopener" href="https://wa.me/' + numeroWA(a.whatsapp) + '?text=' + waTxt + '" style="font-size:12px;padding:6px 12px;">WhatsApp</a>' +
           '</div>' +
           '<div class="risk-card-msg">' + msg + '</div>' +
         '</div>';
       }
     });
     if(riesgoHtml){
-      html += '<div class="coach-card"><h3 style="margin-bottom:12px;color:#FF453A;">🚨 Alumnos en riesgo de abandono</h3>' + riesgoHtml + '</div>';
+      html += '<div class="coach-card"><h3 style="margin-bottom:12px;color:#D70015;">Escríbeles hoy: están aflojando</h3>' + riesgoHtml + '</div>';
     }
 
     // ── Objetivos asignados ──────────────────────────────
@@ -172,7 +162,7 @@
     } else {
       var TIPOS_OBJ = [
         { tipo:"pasos",    nombre:"Pasos diarios",     unidad:"pasos",  meta:10000, icono:"👟" },
-        { tipo:"agua",     nombre:"Agua diaria",        unidad:"ml",     meta:3000,  icono:"💧" },
+        { tipo:"agua",     nombre:"Agua diaria",        unidad:"ml",     meta:2000,  icono:"💧" },
         { tipo:"proteina", nombre:"Proteína diaria",    unidad:"g",      meta:180,   icono:"💪" },
         { tipo:"calorias", nombre:"Calorías diarias",   unidad:"kcal",   meta:2400,  icono:"🔥" },
         { tipo:"sueno",    nombre:"Horas de sueño",     unidad:"horas",  meta:8,     icono:"😴" },
@@ -207,7 +197,11 @@
     if(selA){
       function renderObjetivosAlumno(){
         var aid = selA.value;
-        var objs = window.db.getObjetivos(aid);
+        window.db.cargarObjetivos(aid).then(function(objs){
+          if(selA.value === aid) pintarObjetivos(aid, objs);
+        }).catch(function(){ window.mostrarToast("No se pudieron cargar los objetivos. Revisa tu conexión."); });
+      }
+      function pintarObjetivos(aid, objs){
         var TIPOS_OBJ_LOCAL = [
           { tipo:"pasos",icono:"👟" },{ tipo:"agua",icono:"💧" },{ tipo:"proteina",icono:"💪" },
           { tipo:"calorias",icono:"🔥" },{ tipo:"sueno",icono:"😴" },{ tipo:"entreno",icono:"🏋️" }
@@ -218,7 +212,7 @@
         listEl.innerHTML = objs.map(function(o){
           var ic = (TIPOS_OBJ_LOCAL.find(function(t){ return t.tipo===o.tipo; })||{}).icono || "🎯";
           return '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(0,0,0,0.06);">' +
-            '<div style="font-size:13px;">' + ic + ' ' + o.nombre + ' — <span style="color:#C8E000;font-weight:700;">' + (o.meta||0).toLocaleString() + ' ' + (o.unidad||"") + '</span></div>' +
+            '<div style="font-size:13px;">' + ic + ' ' + o.nombre + ' — <span style="color:#5A8000;font-weight:700;">' + (o.meta||0).toLocaleString() + ' ' + (o.unidad||"") + '</span></div>' +
             '<button onclick="window._deleteObjetivoCoach(\'' + aid + '\',\'' + o.id + '\')" style="background:none;border:none;color:#FF453A;font-size:18px;cursor:pointer;">✕</button>' +
           '</div>';
         }).join('');
@@ -244,8 +238,8 @@
           var tipoInfo = TIPOS_ALL.find(function(t){ return t.tipo===tipo; }) || {};
           var obj = { id:"obj_"+Date.now(), tipo:tipo, nombre:tipoInfo.nombre||tipo, unidad:tipoInfo.unidad||"", meta:meta, fecha_creacion:window.db.fechaHoy() };
           window.db.saveObjetivo(aid2, obj);
-          renderObjetivosAlumno();
-          window.mostrarToast("✅ Objetivo asignado");
+          pintarObjetivos(aid2, window.db.getObjetivos(aid2));
+          window.mostrarToast("Objetivo asignado");
           var inp = document.getElementById("inp-meta-obj"); if(inp) inp.value = "";
         });
       }
@@ -258,17 +252,15 @@
   };
 
   window._marcarVideoRevisado = function(alumnoId, videoId){
-    var key = "fitapp_videos_tecnica_"+alumnoId;
-    var videos = [];
-    try { videos = JSON.parse(localStorage.getItem(key)||"[]"); } catch(e){}
+    var videos = window.db.getDato(alumnoId,"videos_tecnica")||[];
     var idx = videos.findIndex(function(v){ return v.id===videoId; });
-    if(idx>=0){ videos[idx].revisado = true; try { localStorage.setItem(key, JSON.stringify(videos)); } catch(e){} }
+    if(idx>=0){ videos[idx].revisado = true; window.db.setDato(alumnoId,"videos_tecnica",videos); }
     window.render_dashboard();
   };
 
   // ── ALUMNOS ──────────────────────────────────────────────
   function getIntake(alumnoId){
-    try{ return JSON.parse(localStorage.getItem("fitapp_intake_"+alumnoId)||"{}"); }catch(e){ return {}; }
+    return window.db.getDato(alumnoId,"intake")||{};
   }
 
   function alumnoAvatarHTML(a, size){
@@ -277,12 +269,12 @@
     var fotoUrl = fotos.length ? fotos[fotos.length-1].url : null;
     var regs = window.db.getRegistros(a.id);
     var ultimaFecha = regs.length ? regs[regs.length-1].fecha : null;
-    var diasSin = ultimaFecha ? Math.round((new Date() - new Date(ultimaFecha)) / 86400000) : 999;
+    var diasSin = ultimaFecha ? Math.round((new Date() - new Date(ultimaFecha+"T12:00")) / 86400000) : 999;
     var activo = diasSin <= 3;
     var statusColor = activo ? "#34C759" : (diasSin > 7 ? "#FF453A" : "#FF9500");
     var inner = fotoUrl
       ? '<img src="'+fotoUrl+'" style="width:'+size+'px;height:'+size+'px;border-radius:50%;object-fit:cover;border:2.5px solid '+statusColor+';">'
-      : '<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:rgba(200,224,0,0.12);border:2.5px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:'+(size*0.4)+'px;font-weight:900;color:#5A8000;flex-shrink:0;">'+a.nombre[0].toUpperCase()+'</div>';
+      : '<div style="width:'+size+'px;height:'+size+'px;border-radius:50%;background:rgba(200,224,0,0.12);border:2.5px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:'+(size*0.4)+'px;font-weight:900;color:#5A8000;flex-shrink:0;">'+inicial(a)+'</div>';
     return '<div style="position:relative;flex-shrink:0;">'+inner+
       '<div style="position:absolute;bottom:1px;right:1px;width:12px;height:12px;border-radius:50%;background:'+statusColor+';border:2px solid #F2F2F7;"></div>'+
     '</div>';
@@ -302,8 +294,8 @@
       '</div>';
 
     // Filtros rápidos
-    var activos   = alumnos.filter(function(a){ var r=window.db.getRegistros(a.id); return r.length && Math.round((new Date()-new Date(r[r.length-1].fecha))/86400000)<=3; });
-    var inactivos = alumnos.filter(function(a){ var r=window.db.getRegistros(a.id); return !r.length || Math.round((new Date()-new Date(r[r.length-1].fecha))/86400000)>3; });
+    var activos   = alumnos.filter(function(a){ var r=window.db.getRegistros(a.id); return r.length && Math.round((new Date()-new Date(r[r.length-1].fecha+"T12:00"))/86400000)<=3; });
+    var inactivos = alumnos.filter(function(a){ var r=window.db.getRegistros(a.id); return !r.length || Math.round((new Date()-new Date(r[r.length-1].fecha+"T12:00"))/86400000)>3; });
     html +=
       '<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">' +
         '<button class="coach-fil'+(filtro==="todos"?" active":"")+'" data-fil="todos">Todos ('+alumnos.length+')</button>' +
@@ -317,10 +309,10 @@
     lista.forEach(function(a){
       var regs = window.db.getRegistros(a.id);
       var ultimaFecha = regs.length ? regs[regs.length-1].fecha : null;
-      var diasSin = ultimaFecha ? Math.round((new Date()-new Date(ultimaFecha))/86400000) : 999;
+      var diasSin = ultimaFecha ? Math.round((new Date()-new Date(ultimaFecha+"T12:00"))/86400000) : 999;
       var activo = diasSin <= 3;
       var statusColor = activo ? "#34C759" : (diasSin > 7 ? "#FF453A" : "#FF9500");
-      var statusTxt   = activo ? "Activo hoy" : (diasSin===999 ? "Sin registros" : diasSin+"d sin entreno");
+      var statusTxt   = diasSin===999 ? "Aún no empieza" : diasSin<=0 ? "Entrenó hoy" : diasSin===1 ? "Entrenó ayer" : "Hace "+diasSin+" días que no entrena";
       var racha = window.db.calcularRacha(a.id);
       var rutina = window.db.getRutinaPorId(a.rutina_id);
       var intake = getIntake(a.id);
@@ -329,7 +321,7 @@
 
       var avatarInner = fotoUrl
         ? '<img src="'+fotoUrl+'" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid '+statusColor+';">'
-        : '<div style="width:64px;height:64px;border-radius:50%;background:rgba(200,224,0,0.12);border:3px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#5A8000;">'+a.nombre[0].toUpperCase()+'</div>';
+        : '<div style="width:64px;height:64px;border-radius:50%;background:rgba(200,224,0,0.12);border:3px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#5A8000;">'+inicial(a)+'</div>';
 
       var intakeTags = "";
       if(intake.objetivos){ var objs = Array.isArray(intake.objetivos)?intake.objetivos:[intake.objetivos]; intakeTags += '<span style="background:rgba(200,224,0,0.15);color:#5A8000;border-radius:50px;padding:2px 8px;font-size:10px;font-weight:700;margin-right:4px;margin-bottom:4px;display:inline-block;">🎯 '+objs[0]+'</span>'; }
@@ -339,7 +331,7 @@
         intakeTags += '<span style="background:rgba(255,149,0,0.12);color:#FF9500;border-radius:50px;padding:2px 8px;font-size:10px;font-weight:700;margin-right:4px;margin-bottom:4px;display:inline-block;">⚠️ '+(Array.isArray(intake.condiciones_medicas)?intake.condiciones_medicas.join(", "):intake.condiciones_medicas)+'</span>';
       }
 
-      var whatsappNum = (a.whatsapp||intake.whatsapp||"").replace(/\D/g,"");
+      var whatsappNum = numeroWA(a.whatsapp||intake.whatsapp);
 
       html +=
         '<div class="alumno-card" style="cursor:default;">' +
@@ -351,7 +343,7 @@
               '<div style="font-size:17px;font-weight:800;color:#1C1C1E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+a.nombre+' '+(a.apellido||"")+'</div>' +
               '<div style="font-size:11px;font-weight:700;color:'+statusColor+';margin-top:3px;">'+statusTxt+'</div>' +
               '<div style="font-size:11px;color:#8E8E93;margin-top:4px;">'+(rutina?'🏋️ '+rutina.nombre:'<span style="color:#FF9500;">⚠️ Sin rutina asignada</span>')+'</div>' +
-              (racha>0?'<div style="font-size:11px;color:#C8E000;margin-top:2px;">🔥 Racha '+racha+' días</div>':'')+
+              (racha>0?'<div style="font-size:11px;color:#5A8000;margin-top:2px;">🔥 '+racha+(racha===1?' entreno':' entrenos seguidos')+'</div>':'')+
             '</div>' +
           '</div>' +
           (intakeTags?'<div style="margin-bottom:12px;line-height:1;">'+intakeTags+'</div>':'')+
@@ -370,7 +362,7 @@
     html += '</div>';
 
     $("#sec-alumnos").innerHTML = html;
-    $("#btn-add-alumno").addEventListener("click", abrirModalAlumno);
+    $("#btn-add-alumno").addEventListener("click", function(){ abrirModalAlumno(); });
 
     document.querySelectorAll(".coach-fil").forEach(function(b){
       b.addEventListener("click", function(){ window.render_alumnos(this.getAttribute("data-fil")); });
@@ -422,7 +414,7 @@
       "💪 ¡Hoy toca entreno! Te espero fuerte.",
       "🥗 Recuerda registrar tus comidas de hoy.",
       "📊 Es hora de tu check-in semanal. ¿Cómo te has sentido?",
-      "🔥 Llevas "+window.db.calcularRacha(alumnoId)+" días de racha. ¡No la rompas!",
+      "🔥 Llevas "+window.db.calcularRacha(alumnoId)+" entrenos seguidos. ¡No rompas la racha!",
       "⚠️ Hace días que no te veo en la app. ¿Todo bien?",
       "🎯 Revisamos tus objetivos esta semana. ¡Vas muy bien!"
     ];
@@ -455,39 +447,62 @@
     });
   }
 
-  function abrirModalAlumno(){
+  function abrirModalAlumno(previo, alGuardar){
+    previo = (previo && previo.nombre) ? previo : {};
+    var d0 = previo.datos || {};
     var rutinas = window.db.getRutinas(), planes = window.db.getPlanes();
     var body = "<div class='coach-form'>" +
-      "<div class='row2'><div><label>Nombre</label><input id='f-nombre'></div><div><label>Apellido</label><input id='f-apellido'></div></div>" +
+      "<div class='row2'><div><label>Nombre</label><input id='f-nombre' value='" + (previo.nombre||"") + "'></div><div><label>Apellido</label><input id='f-apellido' value='" + (previo.apellido||"") + "'></div></div>" +
       "<div class='row2'><label style='display:none;'></label></div>" +
-      "<div class='row2'><div><label>Código de 4 dígitos</label><input id='f-codigo' maxlength='4'></div><div><label>Edad</label><input id='f-edad' type='number'></div></div>" +
+      "<div class='row2'><div><label>WhatsApp (con código de país)</label><input id='f-wa' type='tel' value='" + (previo.whatsapp||"") + "'></div><div><label>Edad</label><input id='f-edad' type='number' value='" + (d0.edad||"") + "'></div></div>" +
       "<div class='row2'><div><label>Objetivo</label><select id='f-objetivo'><option value='ganancia_muscular'>Ganancia muscular</option><option value='perdida_grasa'>Pérdida de grasa</option><option value='mantenimiento'>Mantenimiento</option></select></div>" +
       "<div><label>Nivel</label><select id='f-nivel'><option value='principiante'>Principiante</option><option value='intermedio'>Intermedio</option><option value='avanzado'>Avanzado</option></select></div></div>" +
-      "<div class='row2'><div><label>Peso inicial (kg)</label><input id='f-peso' type='number' step='0.1'></div><div><label>Altura (cm)</label><input id='f-altura' type='number'></div></div>" +
+      "<div class='row2'><div><label>Peso inicial (kg)</label><input id='f-peso' type='number' step='0.1' value='" + (d0.peso_kg||"") + "'></div><div><label>Altura (cm)</label><input id='f-altura' type='number' value='" + (d0.altura_cm||"") + "'></div></div>" +
       "<label>Rutina asignada</label><select id='f-rutina'><option value=''>— ninguna —</option>" + rutinas.map(function(r){ return "<option value='"+r.id+"'>"+r.nombre+"</option>"; }).join("") + "</select>" +
       "<label>Plan de alimentación asignado</label><select id='f-plan'><option value=''>— ninguno —</option>" + planes.map(function(p){ return "<option value='"+p.id+"'>"+p.nombre+"</option>"; }).join("") + "</select>" +
       "<button class='btn-coach' id='f-guardar' style='margin-top:16px;'>Guardar alumno</button></div>";
 
     coachModal("Nuevo alumno", body, function(){
+      if(d0.objetivos){
+        var quiere = [].concat(d0.objetivos); // el cuestionario de alumnos permite varios
+        $("#f-objetivo").value = quiere.indexOf("Perder grasa") >= 0 ? "perdida_grasa" : quiere.indexOf("Ganar músculo") >= 0 ? "ganancia_muscular" : "mantenimiento";
+      }
+      if(/^(1–2|Más de 2)/.test(d0.experiencia_gym||"")) $("#f-nivel").value = "intermedio";
       $("#f-guardar").addEventListener("click", function(){
         var a = {
           id: window.db.generarId("a"),
-          codigo: $("#f-codigo").value.trim(),
+          codigo: window.db.generarCodigo(), whatsapp: numeroWA($("#f-wa").value),
           nombre: $("#f-nombre").value.trim(),
           apellido: $("#f-apellido").value.trim(),
           edad: parseInt($("#f-edad").value,10) || 0,
-          genero: "", objetivo: $("#f-objetivo").value, nivel: $("#f-nivel").value,
+          genero: d0.genero || "", objetivo: $("#f-objetivo").value, nivel: $("#f-nivel").value,
           peso_inicial: parseFloat($("#f-peso").value) || 0, peso_actual: parseFloat($("#f-peso").value) || 0,
           altura: parseFloat($("#f-altura").value) || 0, fecha_inicio: window.db.fechaHoy(),
           rutina_id: $("#f-rutina").value, plan_alimentacion_id: $("#f-plan").value, activo:true
         };
-        if(!a.nombre || !a.codigo){ alert("Nombre y código son obligatorios"); return; }
+        if(!a.nombre){ alert("El nombre es obligatorio"); return; }
         window.db.saveAlumno(a);
+        if(alGuardar) alGuardar(a);
         window.cerrarCoachModal();
         render_alumnos();
+        mostrarCodigo(a);
       });
     });
   }
+
+  // 0991234567 (Ecuador) → 593991234567, que es lo que pide wa.me
+  function numeroWA(n){ n = String(n||"").replace(/\D/g,""); return /^0\d{9}$/.test(n) ? "593" + n.slice(1) : n; }
+  function codigoBonito(c){ return c ? c.slice(0,4) + "-" + c.slice(4) : ""; }
+
+  // Enseña el código y arma el mensaje de bienvenida para WhatsApp
+  function mostrarCodigo(a){
+    var link = location.href.replace(/coach\/.*$/,"");
+    var msg = "Hola, " + a.nombre + ". Ya tienes tu cuenta en FitApp.\n\n1. Abre: " + link + "\n2. Toca Soy alumno\n3. Escribe tu código: " + codigoBonito(a.codigo) + "\n\nTu código es personal, no lo compartas.";
+    coachModal("Código de " + a.nombre,
+      "<div style='font-size:32px;font-weight:900;letter-spacing:3px;text-align:center;padding:18px 0;' id='mc-codigo'>" + codigoBonito(a.codigo) + "</div>" +
+      "<a class='btn-coach' style='display:block;text-align:center;text-decoration:none;' target='_blank' rel='noopener' href='https://wa.me/" + numeroWA(a.whatsapp) + "?text=" + encodeURIComponent(msg) + "'>Enviar por WhatsApp</a>");
+  }
+  window.mostrarCodigoAlumno = function(id){ mostrarCodigo(window.db.getAlumnoPorId(id)); };
 
   // Edita TODOS los parámetros del alumno (corrige typos del coach: peso,
   // nombre, código, edad, etc.) — separado de abrirModalAlumno (creación)
@@ -495,7 +510,7 @@
   function abrirModalEditarAlumno(a, onGuardado){
     var body = "<div class='coach-form'>" +
       "<div class='row2'><div><label>Nombre</label><input id='ef-nombre' value='" + (a.nombre||"") + "'></div><div><label>Apellido</label><input id='ef-apellido' value='" + (a.apellido||"") + "'></div></div>" +
-      "<div class='row2'><div><label>Código de 4 dígitos</label><input id='ef-codigo' maxlength='4' value='" + (a.codigo||"") + "'></div><div><label>Edad</label><input id='ef-edad' type='number' value='" + (a.edad||"") + "'></div></div>" +
+      "<div class='row2'><div><label>Código de acceso</label><input id='ef-codigo' readonly value='" + (a.codigo||"") + "'><label><input type='checkbox' id='ef-nuevo-codigo'> Cambiar código (cierra su sesión)</label><label><input type='checkbox' id='ef-pausar' " + (a.activo===false?"checked":"") + "> Pausar acceso (no pagó)</label></div><div><label>Edad</label><input id='ef-edad' type='number' value='" + (a.edad||"") + "'></div></div>" +
       "<div class='row2'><div><label>Género</label><select id='ef-genero'>" +
         ["", "masculino", "femenino", "otro"].map(function(g){ return "<option value='"+g+"'" + (a.genero===g?" selected":"") + ">" + (g||"— sin especificar —") + "</option>"; }).join("") +
       "</select></div><div><label>Nivel</label><select id='ef-nivel'>" +
@@ -511,7 +526,8 @@
     coachModal("Editar perfil de " + a.nombre, body, function(){
       $("#ef-guardar").addEventListener("click", function(){
         var nombre = $("#ef-nombre").value.trim();
-        var codigo = $("#ef-codigo").value.trim();
+        var codigo = $("#ef-nuevo-codigo").checked ? window.db.generarCodigo() : a.codigo;
+        a.activo = !$("#ef-pausar").checked;
         if(!nombre || !codigo){ alert("Nombre y código son obligatorios"); return; }
         var otro = window.db.getAlumnos().find(function(x){ return x.codigo === codigo && x.id !== a.id; });
         if(otro){ alert("Ese código ya lo usa " + otro.nombre + ". Elige otro."); return; }
@@ -538,8 +554,9 @@
 
   function renderAlumnoDetalle(id){
     var a = window.db.getAlumnoPorId(id);
+    if(!a) return;
     var tabs = ["seguimiento","resumen","rutina","alimentacion","progreso","notas"];
-    var tabActivo = "resumen";
+    var tabActivo = "seguimiento";
 
     function render(){
       var html = "<h1>" + a.nombre + " " + (a.apellido||"") + "</h1>" +
@@ -556,6 +573,15 @@
       renderTab();
     }
 
+    // Editar una rutina compartida la cambia para todos: hay que avisarlo
+    function avisoCompartido(campo, que, btnId){
+      var otros = window.db.getAlumnos().filter(function(x){ return x[campo] === a[campo] && x.id !== a.id; }).length;
+      if(!otros) return "";
+      return "<div style='background:rgba(255,149,0,0.1);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.5;'>" +
+        (que === "plan" ? "Este plan" : "Esta rutina") + " también la usa" + (otros === 1 ? " 1 alumno" : "n " + otros + " alumnos") + " más: lo que cambies aquí les cambia a todos." +
+        "<button class='btn-coach secondary' id='" + btnId + "' style='display:block;margin-top:10px;font-size:12px;padding:7px 14px;'>Hacer una copia solo para " + a.nombre + "</button></div>";
+    }
+
     function renderTab(){
       var box = $("#tab-content"); var html = "";
       if(tabActivo === "seguimiento"){
@@ -567,13 +593,13 @@
         var dias7 = [];
         for(var di7 = 6; di7 >= 0; di7--){
           var d7 = new Date(); d7.setDate(d7.getDate() - di7);
-          var fkey = d7.toISOString().split("T")[0];
+          var fkey = window.db.fechaDe(d7);
           var dayNames = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
           dias7.push({
             key: fkey,
             label: dayNames[d7.getDay()] + " " + d7.getDate(),
             entrenó: regs7d.some(function(r){ return r.fecha === fkey; }),
-            nutri: (function(){ var n = window.db.getNutricion(a.id, fkey); return n && n.comidos && Object.keys(n.comidos).length > 0; })()
+            nutri: (function(){ var n = window.db.getNutricion(a.id, fkey); return !!(n && n.comidos && Object.keys(n.comidos).some(function(k){ return n.comidos[k] === true; })); })()
           });
         }
 
@@ -581,7 +607,7 @@
         dias7.forEach(function(d){
           var isHoy = d.key === hoy7;
           semanaHTML +=
-            '<div style="flex:1;min-width:38px;background:' + (isHoy ? 'rgba(200,224,0,0.15)' : '#141414') + ';border:1px solid ' + (isHoy ? 'rgba(200,224,0,0.3)' : 'rgba(0,0,0,0.06)') + ';border-radius:12px;padding:8px 4px;text-align:center;">' +
+            '<div style="flex:1;min-width:38px;background:' + (isHoy ? 'rgba(200,224,0,0.15)' : '#F2F2F7') + ';border:1px solid ' + (isHoy ? 'rgba(200,224,0,0.3)' : 'rgba(0,0,0,0.06)') + ';border-radius:12px;padding:8px 4px;text-align:center;">' +
             '<div style="font-size:10px;color:#8E8E93;margin-bottom:6px;">' + d.label + '</div>' +
             '<div style="font-size:14px;">' + (d.entrenó ? '🏋️' : '—') + '</div>' +
             '<div style="font-size:14px;margin-top:2px;">' + (d.nutri ? '🥗' : '—') + '</div>' +
@@ -595,29 +621,30 @@
         var lastReg = regs7d.length ? regs7d[regs7d.length - 1] : null;
         var workoutHTML = '';
         if(lastReg){
-          var ejsData = lastReg.series_data || lastReg.ejercicios || [];
+          var ejsData = Array.isArray(lastReg.ejercicios) ? lastReg.ejercicios : [];
           var stars = '';
-          if(lastReg.rating){ for(var si=0;si<5;si++) stars += (si < lastReg.rating ? '★' : '☆'); }
+          var sens = Number(lastReg.rating) || Number(lastReg.sensacion) || 0;
+          if(sens){ for(var si=0;si<5;si++) stars += (si < sens ? '★' : '☆'); }
           workoutHTML =
             '<div style="background:#F2F2F7;border:1px solid rgba(0,0,0,0.07);border-radius:16px;padding:16px;margin-bottom:16px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">' +
               '<div><div style="font-size:14px;font-weight:700;">' + (lastReg.sesion_nombre||lastReg.dia_numero||'Entrenamiento') + '</div>' +
               '<div style="font-size:12px;color:#8E8E93;margin-top:2px;">' + lastReg.fecha + (lastReg.duracion_min ? ' · ' + lastReg.duracion_min + ' min' : '') + '</div></div>' +
-              (stars ? '<div style="color:#C8E000;font-size:18px;letter-spacing:1px;">' + stars + '</div>' : '') +
+              (stars ? '<div style="color:#5A8000;font-size:18px;letter-spacing:1px;">' + stars + '</div>' : '') +
             '</div>' +
-            (lastReg.nota ? '<div style="background:rgba(200,224,0,0.06);border-radius:8px;padding:8px 12px;font-size:13px;color:#636366;margin-bottom:10px;border-left:3px solid #C8E000;">' + lastReg.nota + '</div>' : '') +
+            (lastReg.nota ? '<div style="background:rgba(200,224,0,0.06);border-radius:8px;padding:8px 12px;font-size:13px;color:#636366;margin-bottom:10px;">' + lastReg.nota + '</div>' : '') +
             (ejsData.length ?
               '<table style="width:100%;border-collapse:collapse;font-size:12px;">' +
               '<tr style="color:#8E8E93;"><th style="text-align:left;padding:4px 0;font-weight:600;">Ejercicio</th><th style="text-align:center;padding:4px;">Series</th><th style="text-align:center;padding:4px;">Reps</th><th style="text-align:right;padding:4px;">Peso</th></tr>' +
               ejsData.map(function(ej){
-                var setsArr = ej.sets || [];
+                var setsArr = (ej.series || []).filter(function(st){ return st.done; });
                 var totalReps = setsArr.reduce(function(s,st){ return s + (parseInt(st.reps)||0); }, 0);
-                var maxPeso = setsArr.reduce(function(mx,st){ return Math.max(mx, parseFloat(st.peso)||0); }, 0);
+                var maxPeso = setsArr.reduce(function(mx,st){ return Math.max(mx, parseFloat(st.kg)||0); }, 0);
                 return '<tr style="border-top:1px solid rgba(0,0,0,0.06);">' +
                   '<td style="padding:6px 0;color:#1C1C1E;">' + (ej.nombre||ej.name||'—') + '</td>' +
                   '<td style="text-align:center;color:#636366;">' + setsArr.length + '</td>' +
                   '<td style="text-align:center;color:#636366;">' + (totalReps||ej.repeticiones||'—') + '</td>' +
-                  '<td style="text-align:right;color:#C8E000;font-weight:700;">' + (maxPeso ? maxPeso + ' kg' : '—') + '</td>' +
+                  '<td style="text-align:right;color:#5A8000;font-weight:700;">' + (maxPeso ? maxPeso + ' kg' : '—') + '</td>' +
                 '</tr>';
               }).join('') +
               '</table>' : '<div style="color:#8E8E93;font-size:13px;">Sin detalle de ejercicios</div>') +
@@ -630,23 +657,22 @@
         var nutHoy = window.db.getNutricion(a.id, hoy7);
         var nutHTML = '';
         if(nutPlan && nutPlan.comidas && nutPlan.comidas.length){
-          var totalKcal = 0, metaKcal = nutPlan.calorias_objetivo || 0;
+          var totalKcal = Math.round(window.NutriUI.calcularTotalesDia(nutPlan, nutHoy).kcal), metaKcal = nutPlan.calorias_objetivo || 0;
           nutHTML = '<div style="background:#F2F2F7;border:1px solid rgba(0,0,0,0.07);border-radius:16px;padding:16px;">' +
             '<div style="font-size:13px;font-weight:700;margin-bottom:10px;">Nutrición hoy</div>';
           nutPlan.comidas.forEach(function(comida, ci){
             var opIdx = nutHoy.opciones && nutHoy.opciones[ci] !== undefined ? nutHoy.opciones[ci] : null;
             var comidoKeys = nutHoy.comidos || {};
-            var eaten = comidoKeys[ci] === true || (typeof comidoKeys[ci] === 'object' && comidoKeys[ci] !== null);
+            var eaten = Object.keys(comidoKeys).some(function(k){ return comidoKeys[k] === true && k.split('_')[0] === String(ci); });
             var opNombre = '';
             if(opIdx !== null && comida.opciones && comida.opciones[opIdx]) {
               opNombre = comida.opciones[opIdx].nombre;
-              totalKcal += comida.opciones[opIdx].calorias_total || 0;
             }
             nutHTML +=
               '<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(0,0,0,0.06);">' +
               '<div>' +
                 '<span style="font-size:13px;color:' + (eaten ? '#1C1C1E' : '#8E8E93') + ';">' + comida.nombre + '</span>' +
-                (opNombre ? '<span style="font-size:11px;color:#C8E000;margin-left:6px;">· ' + opNombre + '</span>' : '') +
+                (opNombre ? '<span style="font-size:11px;color:#5A8000;margin-left:6px;">· ' + opNombre + '</span>' : '') +
               '</div>' +
               '<span style="font-size:18px;">' + (eaten ? '✅' : '⬜') + '</span>' +
               '</div>';
@@ -676,11 +702,11 @@
         var pNombre = (function(){ var p = window.db.getPlanPorId(a.plan_alimentacion_id); return p ? p.nombre : (a.plan_alimentacion_id || "Sin plan"); })();
         html = "<div class='coach-card'>" +
           "<p>Nombre: " + a.nombre + " " + (a.apellido||"") + " · Edad: " + (a.edad||"—") + (a.genero ? " · " + a.genero : "") + "</p>" +
-          "<p>Objetivo: " + a.objetivo.replace(/_/g," ") + " · Nivel: " + a.nivel + "</p>" +
-          "<p>Peso inicial: " + a.peso_inicial + " kg · Peso actual: " + a.peso_actual + " kg · Altura: " + (a.altura||"—") + " cm</p>" +
-          "<p>Código de acceso: " + a.codigo + " · Inicio: " + a.fecha_inicio + "</p>" +
-          "<p style='margin-top:8px;'>Rutina: <strong style='color:#C8E000;'>" + rNombre + "</strong></p>" +
-          "<p>Plan de alimentación: <strong style='color:#C8E000;'>" + pNombre + "</strong></p>" +
+          "<p>Objetivo: " + nombreObjetivo(a.objetivo) + " · Nivel: " + (a.nivel||"—") + "</p>" +
+          "<p>Peso inicial: " + (a.peso_inicial ? a.peso_inicial + " kg" : "—") + " · Peso actual: " + pesoDe(a) + " · Altura: " + (a.altura ? a.altura + " cm" : "—") + "</p>" +
+          "<p>Código de acceso: <strong>" + codigoBonito(a.codigo) + "</strong> <button class='btn-coach secondary' style='font-size:11px;padding:4px 10px;' onclick='window.mostrarCodigoAlumno(\"" + a.id + "\")'>Compartir</button>" + (a.activo===false ? " · <strong style='color:#FF453A;'>PAUSADO</strong>" : "") + " · Inicio: " + a.fecha_inicio + "</p>" +
+          "<p style='margin-top:8px;'>Rutina: <strong style='color:#5A8000;'>" + rNombre + "</strong></p>" +
+          "<p>Plan de alimentación: <strong style='color:#5A8000;'>" + pNombre + "</strong></p>" +
           "<button class='btn-coach secondary' id='btn-editar-perfil' style='margin-top:14px;'>✏️ Editar perfil del alumno</button>" +
           "<button class='btn-coach secondary' id='btn-eliminar-alumno' style='margin-top:8px;color:#FF6B5B;border-color:rgba(255,69,58,.3);'>🗑️ Eliminar alumno</button>" +
         "</div>";
@@ -695,18 +721,19 @@
             "</div>" +
             "<button class='btn-coach secondary' id='btn-cambiar-rutina' style='font-size:12px;padding:7px 14px;'>Cambiar rutina</button>" +
           "</div>" +
+          (rut ? avisoCompartido("rutina_id", "rutina", "btn-copia-rutina") : "") +
           (rut ? rut.dias.map(function(dia, di){
             return "<div style='margin-bottom:16px;'>" +
-              "<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.07);'>" +
+              "<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(0,0,0,0.07);'>" +
                 "<span style='font-size:12px;font-weight:700;color:#5A8000;text-transform:uppercase;letter-spacing:0.5px;'>" + dia.nombre + " <span style='color:#8E8E93;font-weight:400;text-transform:none;letter-spacing:0;'>" + (dia.tipo||"") + "</span></span>" +
                 "<button class='btn-coach secondary btn-add-ej-dia' data-di='" + di + "' style='font-size:11px;padding:4px 10px;'>+ Ejercicio</button>" +
               "</div>" +
               (dia.ejercicios && dia.ejercicios.length ? dia.ejercicios.map(function(ej, ei){
-                return "<div style='display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#1C1C1E;border-radius:10px;margin-bottom:6px;'>" +
+                return "<div style='display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#F2F2F7;border-radius:10px;margin-bottom:6px;'>" +
                   "<div style='flex:1;min-width:0;'>" +
                     "<div style='font-size:14px;font-weight:600;'>" + ej.nombre + "</div>" +
                     "<div style='font-size:12px;color:#8E8E93;margin-top:2px;'>" + (ej.series||3) + " series × " + (ej.repeticiones||"12") + (ej.descanso_seg ? " · " + ej.descanso_seg + "s descanso" : "") + (ej.peso_sugerido ? " · " + ej.peso_sugerido + "kg sugerido" : "") + "</div>" +
-                    (ej.nota_tecnica ? "<div style='font-size:11px;color:rgba(200,224,0,0.65);margin-top:4px;line-height:1.4;'>💡 " + ej.nota_tecnica.slice(0,80) + (ej.nota_tecnica.length>80?"…":"") + "</div>" : "") +
+                    (ej.nota_tecnica ? "<div style='font-size:11px;color:#5A8000;margin-top:4px;line-height:1.4;'>💡 " + ej.nota_tecnica.slice(0,80) + (ej.nota_tecnica.length>80?"…":"") + "</div>" : "") +
                   "</div>" +
                   "<button class='btn-coach secondary btn-edit-ej' data-di='" + di + "' data-ei='" + ei + "' style='font-size:11px;padding:5px 10px;flex-shrink:0;'>✏️ Editar</button>" +
                   "<button class='btn-del-ej' data-di='" + di + "' data-ei='" + ei + "' style='background:none;border:none;color:#FF453A;cursor:pointer;font-size:18px;flex-shrink:0;padding:4px;'>✕</button>" +
@@ -722,17 +749,18 @@
             "<div style='font-size:14px;font-weight:700;'>" + (plan ? plan.nombre : "Sin plan asignado") + "</div>" +
             "<button class='btn-coach secondary' id='btn-cambiar-plan' style='font-size:12px;padding:7px 14px;'>Cambiar plan</button>" +
           "</div>" +
+          (plan ? avisoCompartido("plan_alimentacion_id", "plan", "btn-copia-plan") : "") +
           (plan ? (
             "<div style='display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px;'>" +
-              "<div style='background:#1C1C1E;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Kcal objetivo</div><div style='font-size:18px;font-weight:800;color:#C8E000;'>" + (plan.calorias_objetivo||0) + "</div></div>" +
-              "<div style='background:#1C1C1E;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Proteína</div><div style='font-size:18px;font-weight:800;color:#30D158;'>" + ((plan.macros||{}).proteina||0) + "g</div></div>" +
-              "<div style='background:#1C1C1E;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Carbohidratos</div><div style='font-size:18px;font-weight:800;color:#0A84FF;'>" + ((plan.macros||{}).carbohidratos||0) + "g</div></div>" +
-              "<div style='background:#1C1C1E;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Grasas</div><div style='font-size:18px;font-weight:800;color:#FF9F0A;'>" + ((plan.macros||{}).grasas||0) + "g</div></div>" +
+              "<div style='background:#F2F2F7;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Kcal objetivo</div><div style='font-size:18px;font-weight:800;color:#5A8000;'>" + (plan.calorias_objetivo||0) + "</div></div>" +
+              "<div style='background:#F2F2F7;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Proteína</div><div style='font-size:18px;font-weight:800;color:#248A3D;'>" + ((plan.macros||{}).proteina||0) + "g</div></div>" +
+              "<div style='background:#F2F2F7;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Carbohidratos</div><div style='font-size:18px;font-weight:800;color:#0066CC;'>" + ((plan.macros||{}).carbohidratos||0) + "g</div></div>" +
+              "<div style='background:#F2F2F7;border-radius:10px;padding:10px 14px;'><div style='font-size:10px;color:#8E8E93;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;'>Grasas</div><div style='font-size:18px;font-weight:800;color:#B25000;'>" + ((plan.macros||{}).grasas||0) + "g</div></div>" +
             "</div>" +
             "<button class='btn-coach secondary' id='btn-edit-macros' style='width:100%;margin-bottom:14px;'>✏️ Editar kcal y macros</button>" +
             "<div id='comidas-list'>" +
             (plan.comidas||[]).map(function(comida, ci){
-              return "<div style='background:#1C1C1E;border-radius:12px;padding:12px 14px;margin-bottom:8px;'>" +
+              return "<div style='background:#F2F2F7;border-radius:12px;padding:12px 14px;margin-bottom:8px;'>" +
                 "<div style='display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;'>" +
                   "<div>" +
                     "<div style='font-size:14px;font-weight:700;'>" + comida.nombre + (comida.hora ? " <span style='color:#8E8E93;font-size:12px;font-weight:400;'>· " + comida.hora + "</span>" : "") + "</div>" +
@@ -744,7 +772,7 @@
                   "</div>" +
                 "</div>" +
                 (comida.opciones||[]).map(function(op, oi){
-                  return "<div style='display:flex;align-items:center;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:4px;'>" +
+                  return "<div style='display:flex;align-items:center;gap:8px;padding:6px 8px;background:#FFFFFF;border-radius:8px;margin-bottom:4px;'>" +
                     "<div style='flex:1;font-size:12px;color:#636366;'>" + op.nombre + "</div>" +
                     "<div style='font-size:11px;color:#8E8E93;'>" + (op.calorias_total||0) + " kcal</div>" +
                     "<button class='btn-edit-opcion btn-coach secondary' data-ci='" + ci + "' data-oi='" + oi + "' style='font-size:10px;padding:3px 8px;'>✏️</button>" +
@@ -760,45 +788,30 @@
         "</div>";
       } else if(tabActivo === "progreso"){
         var pesos = window.db.getPesos(a.id), regs = window.db.getRegistros(a.id), medallas = window.db.getMedallas(a.id);
-        var ultPesos = pesos.slice(-8);
-        var pesoGrafico = "";
-        if(ultPesos.length >= 2){
-          var minP = Math.min.apply(null, ultPesos.map(function(p){ return parseFloat(p.kg); }));
-          var maxP = Math.max.apply(null, ultPesos.map(function(p){ return parseFloat(p.kg); }));
-          var rango = maxP - minP || 1;
-          var W = 480, H = 90, pad = 20;
-          var points = ultPesos.map(function(p, i){
-            var x = pad + (i / (ultPesos.length - 1)) * (W - pad*2);
-            var y = H - pad - ((parseFloat(p.kg) - minP) / rango) * (H - pad*2);
-            return x.toFixed(1) + "," + y.toFixed(1);
-          }).join(" ");
-          pesoGrafico = '<div style="background:#0F0F0F;border-radius:10px;padding:14px;margin-bottom:12px;">' +
-            '<div style="font-size:12px;color:#777;margin-bottom:8px;">Evolución de peso (kg)</div>' +
-            '<svg width="100%" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="display:block;">' +
-            '<polyline points="' + points + '" fill="none" stroke="#C8E000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
-            ultPesos.map(function(p, i){
-              var x = pad + (i / (ultPesos.length - 1)) * (W - pad*2);
-              var y = H - pad - ((parseFloat(p.kg) - minP) / rango) * (H - pad*2);
-              return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="#C8E000"/>' +
-                '<text x="' + x.toFixed(1) + '" y="' + (y - 8).toFixed(1) + '" text-anchor="middle" font-size="9" fill="#C8E000" font-family="Inter,sans-serif">' + p.kg + '</text>';
-            }).join("") +
-            '</svg>' +
-            '<div style="display:flex;justify-content:space-between;font-size:10px;color:#555;margin-top:4px;">' +
-            ultPesos.map(function(p){ return '<span>' + p.fecha.slice(5) + '</span>'; }).join("") +
-            '</div></div>';
-        }
-        html = "<div class='coach-card'>" + pesoGrafico +
-          "<p>" + regs.length + " entrenamientos · racha " + window.db.calcularRacha(a.id) + " días · " + medallas.length + "/" + window.db.MEDALLAS_DEF.length + " medallas</p>" +
+        html = "<div class='coach-card'><h3 style='margin-bottom:10px;'>Peso</h3><div id='coach-graf-peso' style='margin-bottom:16px;'></div>" +
+          "<p>" + regs.length + (regs.length===1?" entreno":" entrenos") + " · racha de " + window.db.calcularRacha(a.id) + " · " + medallas.length + "/" + window.db.MEDALLAS_DEF.length + " medallas</p>" +
           "<div style='margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;'>" +
-          medallas.map(function(m){ return "<span style='background:#FFFFFF;border-radius:8px;padding:6px 10px;font-size:12px;'>" + m.icono + " " + m.nombre + "</span>"; }).join("") +
+          window.db.MEDALLAS_DEF.filter(function(m){ return medallas.indexOf(m.id) !== -1; }).map(function(m){ return "<span style='background:#F2F2F7;border-radius:8px;padding:6px 10px;font-size:12px;'>" + m.icono + " " + m.nombre + "</span>"; }).join("") +
           "</div></div>";
       } else if(tabActivo === "notas"){
         var notas = window.db.getNotas(a.id);
         html = "<div class='coach-card'>" + notas.map(function(n){ return "<p style='margin-bottom:8px;border-bottom:1px solid rgba(0,0,0,0.06);padding-bottom:8px;'>" + n.fecha + " — " + n.texto + "</p>"; }).join("") +
-          "<textarea id='nueva-nota' placeholder='Escribe una nota de seguimiento...' style='width:100%;margin-top:10px;padding:10px;border-radius:8px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);'></textarea>" +
+          "<textarea id='nueva-nota' placeholder='Escribe una nota de seguimiento...' style='width:100%;margin-top:10px;padding:10px;border-radius:8px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);'></textarea>" +
           "<button class='btn-coach' id='btn-enviar-nota' style='margin-top:8px;'>Enviar nota</button></div>";
       }
       box.innerHTML = html;
+      if(tabActivo === "progreso") window.FITAPP_GRAFICA.peso($("#coach-graf-peso"), window.db.getPesos(a.id), { unidad:"kg" });
+      function copiaPropia(btnId, coleccion, campo, guardar){
+        var btn = document.getElementById(btnId);
+        if(btn) btn.addEventListener("click", function(){
+          var copia = JSON.parse(JSON.stringify(coleccion(a[campo])));
+          copia.id = window.db.generarId(campo === "rutina_id" ? "r" : "p"); copia.nombre += " · " + a.nombre;
+          guardar(copia); a[campo] = copia.id; window.db.saveAlumno(a); renderTab();
+          window.mostrarToast("Ahora " + a.nombre + " tiene su propia copia");
+        });
+      }
+      copiaPropia("btn-copia-rutina", window.db.getRutinaPorId, "rutina_id", window.db.saveRutina);
+      copiaPropia("btn-copia-plan", window.db.getPlanPorId, "plan_alimentacion_id", window.db.savePlan);
 
       if(tabActivo === "resumen"){
         $("#btn-editar-perfil").addEventListener("click", function(){
@@ -819,7 +832,7 @@
         var btnCambiarRut = document.getElementById("btn-cambiar-rutina");
         if(btnCambiarRut) btnCambiarRut.addEventListener("click", function(){
           var rutinas = window.db.getRutinas();
-          coachModal("Cambiar rutina", "<select id='sel-rutina' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
+          coachModal("Cambiar rutina", "<select id='sel-rutina' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
             rutinas.map(function(r){ return "<option value='"+r.id+"'" + (r.id===a.rutina_id?" selected":"") + ">"+r.nombre+"</option>"; }).join("") +
             "</select><button class='btn-coach' id='guardar-rutina-sel' style='margin-top:14px;'>Guardar</button>", function(){
             document.getElementById("guardar-rutina-sel").addEventListener("click", function(){
@@ -839,7 +852,7 @@
               "<div class='row2'><div><label>Descanso (seg)</label><input id='ee-desc' type='number' value='" + (ej.descanso_seg||90) + "'></div><div><label>Peso sugerido (kg)</label><input id='ee-peso' type='number' step='0.5' value='" + (ej.peso_sugerido||0) + "'></div></div>" +
               "<label>Video URL (YouTube / TikTok)</label><input id='ee-vid' value='" + (ej.video_url||"") + "' placeholder='https://...'>" +
               "<label>💡 Técnica TikTok</label><p style='font-size:11px;color:#8E8E93;margin:-6px 0 6px;'>Escribe cues, errores comunes y tips estilo TikTok trainer</p>" +
-              "<textarea id='ee-tec' style='width:100%;min-height:130px;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;resize:vertical;font-family:inherit;font-size:13px;' placeholder='🔥 Cue: empuja el suelo, no jales la barra&#10;⚠️ Error: no redondees la espalda baja&#10;✅ Tip: exhala en el esfuerzo, inhala en la bajada'>" + (ej.nota_tecnica||"") + "</textarea>" +
+              "<textarea id='ee-tec' style='width:100%;min-height:130px;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;resize:vertical;font-family:inherit;font-size:13px;' placeholder='🔥 Cue: empuja el suelo, no jales la barra&#10;⚠️ Error: no redondees la espalda baja&#10;✅ Tip: exhala en el esfuerzo, inhala en la bajada'>" + (ej.nota_tecnica||"") + "</textarea>" +
               "<button class='btn-coach' id='ee-guardar' style='margin-top:14px;'>Guardar cambios</button>" +
             "</div>", function(){
               document.getElementById("ee-guardar").addEventListener("click", function(){
@@ -872,13 +885,13 @@
           btn.addEventListener("click", function(){
             var di = parseInt(this.getAttribute("data-di"),10);
             coachModal("➕ Agregar ejercicio", "<div class='coach-form'>" +
-              "<label>Ejercicio</label><select id='ae-bib' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
+              "<label>Ejercicio</label><select id='ae-bib' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
               ejBib2.map(function(e){ return "<option value='"+e.id+"'>"+e.nombre+" ("+e.grupo+")</option>"; }).join("") + "</select>" +
               "<div class='row2'><div><label>Series</label><input id='ae-series' type='number' value='3'></div><div><label>Reps / RIR</label><input id='ae-reps' value='12'></div></div>" +
               "<div class='row2'><div><label>Descanso (seg)</label><input id='ae-desc' type='number' value='90'></div><div><label>Peso sugerido (kg)</label><input id='ae-peso' type='number' step='0.5' value='0'></div></div>" +
               "<label>Video URL (opcional)</label><input id='ae-vid' placeholder='https://...'>" +
               "<label>💡 Técnica TikTok</label>" +
-              "<textarea id='ae-tec' style='width:100%;min-height:100px;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;resize:vertical;font-family:inherit;font-size:13px;' placeholder='Tips de técnica para este ejercicio...'></textarea>" +
+              "<textarea id='ae-tec' style='width:100%;min-height:100px;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;resize:vertical;font-family:inherit;font-size:13px;' placeholder='Tips de técnica para este ejercicio...'></textarea>" +
               "<button class='btn-coach' id='ae-confirmar' style='margin-top:14px;'>Agregar</button>" +
             "</div>", function(){
               document.getElementById("ae-confirmar").addEventListener("click", function(){
@@ -907,7 +920,7 @@
         var btnCambiarPlan = document.getElementById("btn-cambiar-plan");
         if(btnCambiarPlan) btnCambiarPlan.addEventListener("click", function(){
           var planes = window.db.getPlanes();
-          coachModal("Cambiar plan", "<select id='sel-plan' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
+          coachModal("Cambiar plan", "<select id='sel-plan' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
             planes.map(function(p){ return "<option value='"+p.id+"'" + (p.id===a.plan_alimentacion_id?" selected":"") + ">"+p.nombre+"</option>"; }).join("") +
             "</select><button class='btn-coach' id='guardar-plan-sel' style='margin-top:14px;'>Guardar</button>", function(){
             document.getElementById("guardar-plan-sel").addEventListener("click", function(){
@@ -943,7 +956,7 @@
               coachModal("✏️ Editar comida", "<div class='coach-form'>" +
                 "<label>Nombre</label><input id='ec-nom' value='" + (com.nombre||"").replace(/'/g,"&#39;") + "'>" +
                 "<label>Hora</label><input id='ec-hora' type='time' value='" + (com.hora||"12:00") + "'>" +
-                "<label>Descripción</label><textarea id='ec-desc' style='width:100%;padding:8px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:60px;'>" + (com.descripcion||"") + "</textarea>" +
+                "<label>Descripción</label><textarea id='ec-desc' style='width:100%;padding:8px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:60px;'>" + (com.descripcion||"") + "</textarea>" +
                 "<button class='btn-coach' id='ec-guardar' style='margin-top:14px;'>Guardar</button>" +
               "</div>", function(){
                 document.getElementById("ec-guardar").addEventListener("click", function(){
@@ -975,7 +988,7 @@
                 "<label>Nombre de la opción</label><input id='eo-nom' value='" + (op.nombre||"").replace(/'/g,"&#39;") + "'>" +
                 "<label>Kcal totales</label><input id='eo-kcal' type='number' value='" + (op.calorias_total||0) + "'>" +
                 "<label>Alimentos (uno por línea: cantidad nombre kcal prot carb gras)</label>" +
-                "<textarea id='eo-ings' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:140px;font-family:monospace;font-size:12px;'>" +
+                "<textarea id='eo-ings' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:140px;font-family:monospace;font-size:12px;'>" +
                 (op.alimentos||[]).map(function(al){ return (al.cantidad||"") + " | " + al.nombre + " | " + (al.calorias||0) + " kcal | P:" + (al.proteina||0) + "g | C:" + (al.carbos||0) + "g | G:" + (al.grasas||0) + "g"; }).join("\n") +
                 "</textarea>" +
                 "<p style='font-size:10px;color:#8E8E93;margin-top:4px;'>Formato: cantidad | nombre | kcal | P:Xg | C:Xg | G:Xg</p>" +
@@ -1019,7 +1032,7 @@
                 "<label>Nombre de la opción</label><input id='ao-nom' placeholder='Ej: Avena proteica con banana 🔥'>" +
                 "<label>Kcal totales</label><input id='ao-kcal' type='number' value='0'>" +
                 "<label>Alimentos (uno por línea)</label>" +
-                "<textarea id='ao-ings' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:120px;font-family:monospace;font-size:12px;' placeholder='70g | Avena en hojuelas | 266 kcal | P:10g | C:47g | G:5g\n1 unidad | Banana | 89 kcal | P:1g | C:23g | G:0g'></textarea>" +
+                "<textarea id='ao-ings' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:120px;font-family:monospace;font-size:12px;' placeholder='70g | Avena en hojuelas | 266 kcal | P:10g | C:47g | G:5g\n1 unidad | Banana | 89 kcal | P:1g | C:23g | G:0g'></textarea>" +
                 "<button class='btn-coach' id='ao-guardar' style='margin-top:14px;'>Agregar opción</button>" +
               "</div>", function(){
                 document.getElementById("ao-guardar").addEventListener("click", function(){
@@ -1044,7 +1057,7 @@
             coachModal("➕ Nueva comida", "<div class='coach-form'>" +
               "<label>Nombre</label><input id='nc-nom' placeholder='Ej: Desayuno'>" +
               "<label>Hora</label><input id='nc-hora' type='time' value='08:00'>" +
-              "<label>Descripción</label><textarea id='nc-desc' style='width:100%;padding:8px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:60px;'></textarea>" +
+              "<label>Descripción</label><textarea id='nc-desc' style='width:100%;padding:8px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:60px;'></textarea>" +
               "<button class='btn-coach' id='nc-guardar' style='margin-top:14px;'>Crear comida</button>" +
             "</div>", function(){
               document.getElementById("nc-guardar").addEventListener("click", function(){
@@ -1065,7 +1078,10 @@
         });
       }
     }
-    render();
+    $("#sec-alumnos").innerHTML = "<p style='color:#636366;padding:40px 0;text-align:center;'>Abriendo la ficha de " + a.nombre + "…</p>";
+    window.db.initAlumnoParaCoach(id).catch(function(){
+      window.mostrarToast("Sin conexión: puede faltar información");
+    }).then(render);
   }
 
   // ── RUTINAS ──────────────────────────────────────────────
@@ -1073,27 +1089,48 @@
     var rutinas = window.db.getRutinas();
     var html = "<h1>Rutinas</h1><button class='btn-coach' id='btn-add-rutina' style='margin-bottom:18px;'>+ Nueva rutina</button>";
     rutinas.forEach(function(r){
-      html += "<div class='coach-card'><strong>" + r.nombre + "</strong> — " + r.mesociclo + "<br>" +
-        "<span style='color:#999;font-size:.85rem;'>" + r.dias.length + " días · " + r.nivel + "</span></div>";
+      html += "<div class='coach-card'><strong>" + r.nombre + "</strong>" + (r.mesociclo ? " — " + r.mesociclo : "") + "<br>" +
+        "<span style='color:#999;font-size:.85rem;'>" + r.dias.length + (r.dias.length===1?" día · ":" días · ") + (r.nivel||"") + " · " + cuantos("rutina_id", r.id) + "</span>" + botonesEditar(r.id) + "</div>";
     });
     $("#sec-rutinas").innerHTML = html;
-    $("#btn-add-rutina").addEventListener("click", abrirBuilderRutina);
+    $("#btn-add-rutina").addEventListener("click", function(){ abrirBuilderRutina(); });
+    enlazarEditar("#sec-rutinas", "rutina_id", "rutina", function(id){ abrirBuilderRutina(window.db.getRutinaPorId(id)); },
+      function(id){ window.db.deleteRutina(id); window.render_rutinas(); });
   };
 
-  function abrirBuilderRutina(){
-    var rutina = { id: window.db.generarId("r"), nombre:"", descripcion:"", objetivo:"ganancia_muscular", nivel:"principiante", duracion_semanas:4, mesociclo:"", dias:[] };
+  function cuantos(campo, id){
+    var n = window.db.getAlumnos().filter(function(a){ return a[campo] === id; }).length;
+    return n === 0 ? "sin alumnos" : n === 1 ? "1 alumno" : n + " alumnos";
+  }
+  function botonesEditar(id){
+    return "<div style='display:flex;gap:8px;margin-top:12px;'>" +
+      "<button class='btn-coach secondary be-editar' data-id='" + id + "' style='font-size:12px;padding:7px 14px;'>Editar</button>" +
+      "<button class='btn-coach secondary be-borrar' data-id='" + id + "' style='font-size:12px;padding:7px 14px;color:#D70015;'>Eliminar</button></div>";
+  }
+  function enlazarEditar(sec, campo, que, editar, borrar){
+    document.querySelectorAll(sec + " .be-editar").forEach(function(b){ b.addEventListener("click", function(){ editar(this.getAttribute("data-id")); }); });
+    document.querySelectorAll(sec + " .be-borrar").forEach(function(b){ b.addEventListener("click", function(){
+      var id = this.getAttribute("data-id"), n = window.db.getAlumnos().filter(function(a){ return a[campo] === id; });
+      if(n.length){ alert("No se puede eliminar porque está en uso por " + n.map(function(a){ return a.nombre; }).join(", ") + ". Cámbiaselo antes."); return; }
+      if(confirm("¿Eliminar " + (que === "plan" ? "este plan" : "esta rutina") + "? No se puede deshacer.")) borrar(id);
+    }); });
+  }
+
+  function abrirBuilderRutina(previa){
+    var rutina = previa ? JSON.parse(JSON.stringify(previa)) : { id: window.db.generarId("r"), nombre:"", descripcion:"", objetivo:"ganancia_muscular", nivel:"principiante", duracion_semanas:4, mesociclo:"", dias:[] };
 
     function render(){
       var body = "<div class='coach-form'>" +
         "<label>Nombre</label><input id='rb-nombre' value='" + rutina.nombre + "'>" +
-        "<label>Mesociclo (texto del chip)</label><input id='rb-meso' value='" + rutina.mesociclo + "'>" +
+        "<label>Mesociclo (texto del chip)</label><input id='rb-meso' value='" + (rutina.mesociclo||"") + "'>" +
         "<div class='row2'><div><label>Nivel</label><select id='rb-nivel'><option value='principiante'>Principiante</option><option value='intermedio'>Intermedio</option><option value='avanzado'>Avanzado</option></select></div>" +
-        "<div><label>Semanas</label><input id='rb-semanas' type='number' value='" + rutina.duracion_semanas + "'></div></div>" +
+        "<div><label>Semanas</label><input id='rb-semanas' type='number' value='" + (rutina.duracion_semanas||4) + "'></div></div>" +
         "<div id='rb-dias-list'></div>" +
         "<button class='btn-coach secondary' id='rb-add-dia' style='margin-top:8px;'>+ Agregar día</button>" +
         "<button class='btn-coach' id='rb-guardar' style='margin-top:16px;'>Guardar rutina</button></div>";
-      var overlay = coachModal("Nueva rutina", body, mount);
+      var overlay = coachModal(previa ? "Editar rutina" : "Nueva rutina", body, mount);
       function mount(){
+        if(rutina.nivel) $("#rb-nivel").value = rutina.nivel;
         $("#rb-add-dia").addEventListener("click", function(){
           rutina.dias.push({ numero: rutina.dias.length+1, nombre:"Día " + (rutina.dias.length+1), tipo:"fuerza", ejercicios:[] });
           renderDias();
@@ -1104,6 +1141,11 @@
           rutina.nivel = $("#rb-nivel").value;
           rutina.duracion_semanas = parseInt($("#rb-semanas").value,10) || 4;
           if(!rutina.nombre){ alert("Ponle un nombre a la rutina"); return; }
+          if(!rutina.dias.length){ alert("Agrega al menos un día"); return; }
+          var fijos = rutina.dias.map(function(d){ return d.dia_semana; }).filter(Boolean);
+          if(fijos.length && fijos.length < rutina.dias.length){ alert("Pon el día de la semana en todos los días, o en ninguno."); return; }
+          if(fijos.some(function(d,i){ return fijos.indexOf(d) !== i; })){ alert("Hay dos sesiones el mismo día de la semana."); return; }
+          rutina.dias.forEach(function(d,i){ d.numero = i+1; });
           window.db.saveRutina(rutina);
           window.cerrarCoachModal();
           render_rutinas();
@@ -1116,6 +1158,9 @@
           return "<div class='dia-builder-block'><div class='row2'>" +
             "<input value='" + d.nombre + "' data-di='" + di + "' class='dia-nombre-input' placeholder='Nombre del día'>" +
             "<select data-di='" + di + "' class='dia-tipo-select'><option value='fuerza'" + (d.tipo==="fuerza"?" selected":"") + ">Fuerza</option><option value='cardio'" + (d.tipo==="cardio"?" selected":"") + ">Cardio</option><option value='descanso'" + (d.tipo==="descanso"?" selected":"") + ">Descanso</option></select></div>" +
+            "<div class='row2'><select data-di='" + di + "' class='dia-semana-select' aria-label='Día de la semana'><option value=''>Repartir solo</option>" +
+              ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"].map(function(x){ return "<option" + (d.dia_semana===x?" selected":"") + ">" + x + "</option>"; }).join("") + "</select>" +
+            "<button class='btn-coach secondary btn-quitar-dia' data-di='" + di + "' style='font-size:.8rem;color:#D70015;'>Quitar día</button></div>" +
             "<div id='ej-list-" + di + "'>" + d.ejercicios.map(function(e,ei){ return "<div class='ejercicio-builder-row'><span>" + e.nombre + " — " + e.series + "x" + e.repeticiones + "</span><button data-di='" + di + "' data-ei='" + ei + "' class='btn-quitar-ej' style='background:none;border:none;color:#c0392b;cursor:pointer;'>✕</button></div>"; }).join("") + "</div>" +
             "<button class='btn-coach secondary' data-di='" + di + "' style='margin-top:6px;font-size:.8rem;' id='btn-add-ej-" + di + "'>+ Ejercicio</button>" +
             "</div>";
@@ -1123,6 +1168,8 @@
 
         box.querySelectorAll(".dia-nombre-input").forEach(function(inp){ inp.addEventListener("input", function(){ rutina.dias[this.getAttribute("data-di")].nombre = this.value; }); });
         box.querySelectorAll(".dia-tipo-select").forEach(function(sel){ sel.addEventListener("change", function(){ rutina.dias[this.getAttribute("data-di")].tipo = this.value; }); });
+        box.querySelectorAll(".dia-semana-select").forEach(function(sel){ sel.addEventListener("change", function(){ rutina.dias[this.getAttribute("data-di")].dia_semana = this.value; }); });
+        box.querySelectorAll(".btn-quitar-dia").forEach(function(b){ b.addEventListener("click", function(){ rutina.dias.splice(this.getAttribute("data-di"),1); renderDias(); }); });
         box.querySelectorAll(".btn-quitar-ej").forEach(function(b){ b.addEventListener("click", function(){
           rutina.dias[this.getAttribute("data-di")].ejercicios.splice(this.getAttribute("data-ei"),1); renderDias();
         }); });
@@ -1134,12 +1181,12 @@
       function abrirSelectorEjercicio(diIdx){
         var biblioteca = window.db.getEjercicios();
         var sub = el("<div id='coach-modal-overlay'><div class='modal-box'><h2>Agregar ejercicio</h2>" +
-          "<select id='sel-ej-bib' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;margin-bottom:10px;'>" +
+          "<select id='sel-ej-bib' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;margin-bottom:10px;'>" +
           biblioteca.map(function(e){ return "<option value='"+e.id+"'>"+e.nombre+" ("+e.grupo+")</option>"; }).join("") + "</select>" +
           "<div class='row2'><input id='ej-series' type='number' placeholder='Series' value='3'><input id='ej-reps' placeholder='Reps/RIR' value='12/RIR 2'></div>" +
           "<div class='row2'><input id='ej-descanso' type='number' placeholder='Descanso seg' value='90'><input id='ej-video' placeholder='URL de vídeo (opcional)'></div>" +
-          "<input id='ej-foto' placeholder='URL de imagen del ejercicio (opcional)' style='width:100%;margin-top:8px;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
-          "<textarea id='ej-nota' placeholder='Nota técnica' style='width:100%;margin-top:8px;padding:8px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'></textarea>" +
+          "<input id='ej-foto' placeholder='URL de imagen del ejercicio (opcional)' style='width:100%;margin-top:8px;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'>" +
+          "<textarea id='ej-nota' placeholder='Nota técnica' style='width:100%;margin-top:8px;padding:8px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;'></textarea>" +
           "<button class='btn-coach' id='ej-confirmar' style='margin-top:12px;'>Agregar</button></div></div>");
         document.body.appendChild(sub);
         sub.addEventListener("click", function(e){ if(e.target===sub) sub.remove(); });
@@ -1165,26 +1212,28 @@
     var planes = window.db.getPlanes();
     var html = "<h1>Alimentación</h1><button class='btn-coach' id='btn-add-plan' style='margin-bottom:18px;'>+ Nuevo plan</button>";
     planes.forEach(function(p){
-      html += "<div class='coach-card'><strong>" + p.nombre + "</strong><br><span style='color:#999;font-size:.85rem;'>" + p.calorias_objetivo + " kcal · " + p.comidas.length + " comidas</span></div>";
+      html += "<div class='coach-card'><strong>" + p.nombre + "</strong><br><span style='color:#999;font-size:.85rem;'>" + p.calorias_objetivo + " kcal · " + p.comidas.length + " comidas · " + cuantos("plan_alimentacion_id", p.id) + "</span>" + botonesEditar(p.id) + "</div>";
     });
     $("#sec-alimentacion").innerHTML = html;
-    $("#btn-add-plan").addEventListener("click", abrirBuilderPlan);
+    $("#btn-add-plan").addEventListener("click", function(){ abrirBuilderPlan(); });
+    enlazarEditar("#sec-alimentacion", "plan_alimentacion_id", "plan", function(id){ abrirBuilderPlan(window.db.getPlanPorId(id)); },
+      function(id){ window.db.deletePlan(id); window.render_alimentacion(); });
   };
 
-  function abrirBuilderPlan(){
-    var plan = { id: window.db.generarId("p"), nombre:"", objetivo:"ganancia_muscular", calorias_objetivo:2200, macros:{proteina:150,carbohidratos:250,grasas:70}, descripcion:"", comidas:[] };
+  function abrirBuilderPlan(previo){
+    var plan = previo ? JSON.parse(JSON.stringify(previo)) : { id: window.db.generarId("p"), nombre:"", objetivo:"ganancia_muscular", calorias_objetivo:2200, macros:{proteina:150,carbohidratos:250,grasas:70}, descripcion:"", comidas:[] };
     function render(){
       var body = "<div class='coach-form'>" +
-        "<label>Nombre del plan</label><input id='pb-nombre'>" +
-        "<label>Descripción</label><textarea id='pb-desc'></textarea>" +
-        "<div class='row2'><div><label>Kcal objetivo</label><input id='pb-kcal' type='number' value='2200'></div><div><label>Proteína obj (g)</label><input id='pb-prot' type='number' value='150'></div></div>" +
-        "<div class='row2'><div><label>Carbos obj (g)</label><input id='pb-carb' type='number' value='250'></div><div><label>Grasas obj (g)</label><input id='pb-gras' type='number' value='70'></div></div>" +
+        "<label>Nombre del plan</label><input id='pb-nombre' value='" + plan.nombre + "'>" +
+        "<label>Descripción</label><textarea id='pb-desc'>" + (plan.descripcion||"") + "</textarea>" +
+        "<div class='row2'><div><label>Kcal objetivo</label><input id='pb-kcal' type='number' value='" + plan.calorias_objetivo + "'></div><div><label>Proteína obj (g)</label><input id='pb-prot' type='number' value='" + plan.macros.proteina + "'></div></div>" +
+        "<div class='row2'><div><label>Carbos obj (g)</label><input id='pb-carb' type='number' value='" + plan.macros.carbohidratos + "'></div><div><label>Grasas obj (g)</label><input id='pb-gras' type='number' value='" + plan.macros.grasas + "'></div></div>" +
         "<div id='pb-comidas-list'></div>" +
         "<button class='btn-coach secondary' id='pb-add-comida' style='margin-top:8px;'>+ Agregar comida</button>" +
         "<button class='btn-coach' id='pb-guardar' style='margin-top:16px;'>Guardar plan</button></div>";
-      coachModal("Nuevo plan de alimentación", body, function(){
+      coachModal(previo ? "Editar plan" : "Nuevo plan de alimentación", body, function(){
         $("#pb-add-comida").addEventListener("click", function(){
-          plan.comidas.push({ nombre:"Comida " + (plan.comidas.length+1), hora:"08:00", descripcion:"", opciones:[{ nombre:"Opción 1", calorias_total:0, alimentos:[] }] });
+          plan.comidas.push({ nombre:"Comida " + (plan.comidas.length+1), hora:"08:00", descripcion:"", opciones:[] });
           renderComidas();
         });
         $("#pb-guardar").addEventListener("click", function(){
@@ -1193,6 +1242,8 @@
           plan.calorias_objetivo = parseInt($("#pb-kcal").value,10)||2200;
           plan.macros = { proteina: parseInt($("#pb-prot").value,10)||150, carbohidratos: parseInt($("#pb-carb").value,10)||250, grasas: parseInt($("#pb-gras").value,10)||70 };
           if(!plan.nombre){ alert("Ponle un nombre al plan"); return; }
+          var vacia = plan.comidas.find(function(c){ return !c.opciones.length; });
+          if(!plan.comidas.length || vacia){ alert(vacia ? "Agrega alimentos a " + vacia.nombre + ", o quítala." : "Agrega al menos una comida"); return; }
           window.db.savePlan(plan);
           window.cerrarCoachModal();
           render_alimentacion();
@@ -1204,9 +1255,11 @@
         box.innerHTML = plan.comidas.map(function(c, ci){
           return "<div class='dia-builder-block'><input class='comida-nombre' data-ci='" + ci + "' value='" + c.nombre + "' placeholder='Nombre comida'>" +
             "<div id='op-list-" + ci + "'>" + c.opciones.map(function(o,oi){ return "<div class='ejercicio-builder-row'><span>" + o.nombre + " — " + o.alimentos.length + " alimentos — " + o.calorias_total + " kcal</span></div>"; }).join("") + "</div>" +
-            "<button class='btn-coach secondary' data-ci='" + ci + "' style='margin-top:6px;font-size:.8rem;' id='btn-add-op-" + ci + "'>+ Opción de alimentos</button></div>";
+            "<button class='btn-coach secondary' data-ci='" + ci + "' style='margin-top:6px;font-size:.8rem;' id='btn-add-op-" + ci + "'>+ Opción de alimentos</button> " +
+            "<button class='btn-coach secondary btn-quitar-comida' data-ci='" + ci + "' style='margin-top:6px;font-size:.8rem;color:#D70015;'>Quitar comida</button></div>";
         }).join("");
         box.querySelectorAll(".comida-nombre").forEach(function(inp){ inp.addEventListener("input", function(){ plan.comidas[this.getAttribute("data-ci")].nombre = this.value; }); });
+        box.querySelectorAll(".btn-quitar-comida").forEach(function(b){ b.addEventListener("click", function(){ plan.comidas.splice(this.getAttribute("data-ci"),1); renderComidas(); }); });
         plan.comidas.forEach(function(c, ci){
           var btn = document.getElementById("btn-add-op-" + ci);
           if(btn) btn.addEventListener("click", function(){ abrirBuilderOpcion(ci); });
@@ -1227,6 +1280,7 @@
           sub.querySelector("#alim-list").innerHTML = opcion.alimentos.map(function(a){ return "<div class='ejercicio-builder-row'><span>" + a.cantidad + " " + a.nombre + " — " + a.calorias + " kcal</span></div>"; }).join("");
         }
         sub.querySelector("#al-add").addEventListener("click", function(){
+          if(!sub.querySelector("#al-nombre").value.trim()){ alert("Escribe el alimento"); return; }
           var kcal = parseInt(sub.querySelector("#al-kcal").value,10)||0;
           opcion.alimentos.push({ nombre: sub.querySelector("#al-nombre").value, cantidad: sub.querySelector("#al-cant").value, calorias:kcal,
             proteina: parseFloat(sub.querySelector("#al-prot").value)||0, carbos: parseFloat(sub.querySelector("#al-carb").value)||0, grasas: parseFloat(sub.querySelector("#al-gras").value)||0 });
@@ -1235,6 +1289,7 @@
           renderAlim();
         });
         sub.querySelector("#al-guardar-op").addEventListener("click", function(){
+          if(!opcion.alimentos.length){ alert("Agrega al menos un alimento"); return; }
           plan.comidas[ci].opciones.push(opcion);
           sub.remove();
           renderComidas();
@@ -1287,14 +1342,13 @@
   };
 
   // ── MENSAJES ─────────────────────────────────────────────
-  // Usa clave separada de notas para no mezclar con las notas del coach
+  // Un mensaje es una nota: al alumno le aparece en la campana de Inicio
   function getMensajesCoach(alumnoId){
-    try{ return JSON.parse(localStorage.getItem("fitapp_mensajes_coach_" + alumnoId)||"[]"); }catch(e){ return []; }
+    return window.db.getNotas(alumnoId);
   }
   function saveMensajeCoach(alumnoId, msg){
-    var list = getMensajesCoach(alumnoId);
-    list.push(msg);
-    try{ localStorage.setItem("fitapp_mensajes_coach_" + alumnoId, JSON.stringify(list)); }catch(e){}
+    msg.leida = false;
+    window.db.saveNota(alumnoId, msg);
   }
 
   window.render_mensajes = function(){
@@ -1302,7 +1356,8 @@
     var html = "<h1>Mensajes</h1><div style='display:flex;gap:20px;flex-wrap:wrap;'>";
     html += "<div style='width:220px;flex-shrink:0;'>" + alumnos.map(function(a){
       var msgs = getMensajesCoach(a.id);
-      var badge = msgs.length ? "<span style='float:right;background:#C8E000;color:#1C1C1E;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;'>" + msgs.length + "</span>" : "";
+      var sinLeer = msgs.filter(function(m){ return !m.leida; }).length;
+      var badge = sinLeer ? "<span style='float:right;background:#C8E000;color:#1C1C1E;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;'>" + sinLeer + " sin leer</span>" : "";
       return "<div class='coach-card' style='cursor:pointer;padding:12px;margin-bottom:8px;' data-id='" + a.id + "'>" + a.nombre + " " + (a.apellido||"") + badge + "</div>";
     }).join("") + "</div>";
     html += "<div style='flex:1;min-width:260px;' id='hilo-mensajes'><p style='color:#999;padding:20px 0;'>Selecciona un alumno para ver el hilo de mensajes.</p></div></div>";
@@ -1319,21 +1374,21 @@
         "<h3 style='margin-bottom:12px;'>" + a.nombre + " " + (a.apellido||"") + "</h3>" +
         "<div style='max-height:320px;overflow-y:auto;margin-bottom:12px;'>" +
         (msgs.length ? msgs.map(function(m){
-          return "<div style='background:#0F0F0F;border-radius:8px;padding:10px;margin-bottom:8px;'>" +
+          return "<div style='background:#F2F2F7;border-radius:8px;padding:10px;margin-bottom:8px;'>" +
             "<div style='font-size:13px;'>" + m.texto + "</div>" +
-            "<div style='font-size:11px;color:#555;margin-top:4px;'>" + m.fecha + "</div>" +
+            "<div style='font-size:11px;color:#555;margin-top:4px;'>" + m.fecha + " · " + (m.leida ? "Leído" : "Sin leer") + "</div>" +
           "</div>";
         }).join("") : "<p style='color:#555;font-size:13px;'>Sin mensajes todavía.</p>") +
         "</div>" +
-        "<textarea id='msg-nuevo' style='width:100%;padding:10px;background:#0F0F0F;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:70px;font-family:inherit;font-size:13px;' placeholder='Escribe un mensaje para " + a.nombre + "...'></textarea>" +
+        "<textarea id='msg-nuevo' style='width:100%;padding:10px;background:#F2F2F7;color:#1C1C1E;border:1px solid rgba(0,0,0,0.09);border-radius:8px;min-height:70px;font-family:inherit;font-size:13px;' placeholder='Escribe un mensaje para " + a.nombre + "...'></textarea>" +
         "<button class='btn-coach' id='msg-enviar' style='margin-top:8px;width:100%;'>Enviar mensaje</button></div>";
       $("#hilo-mensajes").innerHTML = hiloHtml;
       $("#msg-enviar").addEventListener("click", function(){
         var txt = ($("#msg-nuevo").value||"").trim();
         if(!txt) return;
         saveMensajeCoach(id, { fecha: window.db.fechaHoy(), texto: txt });
-        renderHilo(id);
-        window.render_mensajes && setTimeout(function(){ renderHilo(id); }, 0);
+        window.render_mensajes();
+        document.querySelector("#sec-mensajes [data-id='" + id + "']").click();
       });
     }
   };
@@ -1347,7 +1402,7 @@
     if(!gym.puntos_config) gym.puntos_config = { activo:false, puntos_por_entreno:10, texto_canje:"" };
 
     var html = "<h1>Mi Gimnasio</h1>" +
-      "<p style='color:#999;margin-bottom:18px;max-width:640px;'>Esta sección no es solo para que tus alumnos vean horarios — son herramientas para que <strong style='color:#fff;'>el gimnasio crezca</strong>: cupones que generan ventas en tienda, promociones que atraen nuevas inscripciones, y un programa de referidos que convierte a tus alumnos en vendedores del gym.</p>" +
+      "<p style='color:#999;margin-bottom:18px;max-width:640px;'>Esta sección no es solo para que tus alumnos vean horarios — son herramientas para que <strong style='color:#1C1C1E;'>el gimnasio crezca</strong>: cupones que generan ventas en tienda, promociones que atraen nuevas inscripciones, y un programa de referidos que convierte a tus alumnos en vendedores del gym.</p>" +
       "<div class='coach-card coach-form'>" +
       "<label><input type='checkbox' id='gy-activo' " + (gym.activo?"checked":"") + "> Asociar app a un gimnasio</label>" +
       "<label>Nombre</label><input id='gy-nombre' value='" + (gym.nombre||"") + "'>" +
@@ -1395,7 +1450,7 @@
     });
 
     var CUPON_COLORS = [
-      { bg:"linear-gradient(135deg,#141F00,#0D1500)", border:"rgba(200,224,0,0.3)", accent:"#C8E000" },
+      { bg:"#FFFFFF", border:"rgba(200,224,0,0.3)", accent:"#5A8000" },
       { bg:"linear-gradient(135deg,#001F14,#000D0A)", border:"rgba(52,199,89,0.3)",  accent:"#34C759" },
       { bg:"linear-gradient(135deg,#1F0D00,#150900)", border:"rgba(255,159,10,0.3)",  accent:"#FF9F0A" },
       { bg:"linear-gradient(135deg,#0D001F,#09000F)", border:"rgba(175,82,222,0.3)",  accent:"#AF52DE" },
@@ -1412,9 +1467,9 @@
             "<div style='font-size:10px;font-weight:700;color:" + col.accent + ";text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;'>Cupón</div>" +
             "<div style='font-size:17px;font-weight:800;color:#1C1C1E;margin-bottom:4px;'>" + c.titulo + "</div>" +
             "<div style='font-size:22px;font-weight:900;color:" + col.accent + ";letter-spacing:-1px;margin:8px 0;'>" + (c.descuento||"") + "</div>" +
-            "<div style='background:rgba(255,255,255,0.06);border-radius:8px;padding:6px 12px;display:inline-block;font-size:13px;font-weight:700;color:#1C1C1E;letter-spacing:2px;margin-bottom:8px;'>" + (c.codigo||"") + "</div>" +
+            "<div style='background:rgba(0,0,0,0.05);border-radius:8px;padding:6px 12px;display:inline-block;font-size:13px;font-weight:700;color:#1C1C1E;letter-spacing:2px;margin-bottom:8px;'>" + (c.codigo||"") + "</div>" +
             (expires ? "<div style='font-size:11px;color:#8E8E93;'>" + expires + "</div>" : "") +
-            "<button class='btn-quitar-cupon' data-i='" + i + "' style='position:absolute;top:10px;right:10px;width:24px;height:24px;background:rgba(255,255,255,0.1);border:none;border-radius:50%;color:#1C1C1E;cursor:pointer;font-size:14px;line-height:1;'>×</button>" +
+            "<button class='btn-quitar-cupon' data-i='" + i + "' style='position:absolute;top:10px;right:10px;width:24px;height:24px;background:rgba(0,0,0,0.06);border:none;border-radius:50%;color:#1C1C1E;cursor:pointer;font-size:14px;line-height:1;'>×</button>" +
           "</div>";
         }).join("") + "</div>";
       document.querySelectorAll(".btn-quitar-cupon").forEach(function(b){
@@ -1424,17 +1479,14 @@
     function renderClases(){
       if(!gym.clases) gym.clases = [];
       var DIAS_SEMANA = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-      var waNum = (gym.whatsapp||"+593969067196").replace(/\D/g,"");
       if(!gym.clases.length){ $("#gy-clases-list").innerHTML="<p style='color:#777;font-size:.85rem;'>Sin clases programadas.</p>"; return; }
       $("#gy-clases-list").innerHTML = gym.clases.map(function(c, i){
-        var waMsg = encodeURIComponent("Hola! Quiero reservar la clase de " + c.nombre + " el " + c.dia + " a las " + c.hora);
         return "<div style='background:#F2F2F7;border:1px solid rgba(0,0,0,0.07);border-radius:14px;padding:14px 16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;'>" +
           "<div>" +
             "<div style='font-size:14px;font-weight:700;color:#1C1C1E;'>" + c.nombre + "</div>" +
             "<div style='font-size:12px;color:#8E8E93;margin-top:3px;'>" + c.dia + " · " + c.hora + (c.duracion?" · "+c.duracion+" min":"") + (c.instructor?" · "+c.instructor:"") + "</div>" +
           "</div>" +
           "<div style='display:flex;gap:8px;align-items:center;'>" +
-            "<a href='https://wa.me/" + waNum + "?text=" + waMsg + "' target='_blank' rel='noopener' style='font-size:12px;background:rgba(37,211,102,0.15);color:#25D166;border:1px solid rgba(37,211,102,0.3);border-radius:99px;padding:5px 12px;text-decoration:none;font-weight:600;'>WhatsApp</a>" +
             "<button class='btn-del-clase' data-i='" + i + "' style='background:none;border:none;color:#8E8E93;cursor:pointer;font-size:18px;'>×</button>" +
           "</div>" +
         "</div>";
@@ -1541,7 +1593,7 @@
           "<div style='font-size:14px;font-weight:700;color:#1C1C1E;margin-bottom:2px;'>" + v.titulo + "</div>" +
           (v.subtitulo ? "<div style='font-size:12px;color:#8E8E93;margin-bottom:4px;'>" + v.subtitulo + "</div>" : "") +
           "<div style='display:flex;align-items:center;gap:8px;'>" +
-            (v.categoria ? "<span style='font-size:10px;background:rgba(200,224,0,0.12);color:#C8E000;border-radius:99px;padding:2px 10px;font-weight:600;'>" + v.categoria + "</span>" : "") +
+            (v.categoria ? "<span style='font-size:10px;background:rgba(200,224,0,0.12);color:#5A8000;border-radius:99px;padding:2px 10px;font-weight:600;'>" + v.categoria + "</span>" : "") +
             (v.url ? "<a href='" + v.url + "' target='_blank' style='font-size:11px;color:#8E8E93;text-decoration:none;'>Ver en YouTube ↗</a>" : "") +
           "</div>" +
         "</div>" +
@@ -1606,6 +1658,13 @@
   window.render_intakes = function(){
     var alumnos = window.db.getAlumnos();
 
+    var ETIQ_SOL = {
+      "q1-nombre":"Nombre","q2-edad":"Edad","q3-whatsapp":"WhatsApp","q4-peso":"Peso (kg)","q4-altura":"Altura (cm)",
+      q5:"Quiere lograr",q6:"Tiempo",q7:"Tuvo coach antes","q8-experiencia":"Por qué dejó el gym",q9:"Días de entreno",q10:"Tipo de entreno",
+      q11:"Lesiones","q11-detalle":"Detalle lesión",q12:"Acceso a gym",q13:"Alergias",q14:"Condición médica",q15:"Medicación","q15-cual":"Cuál",
+      veces_dejado:"Veces que lo dejó",cuando_deja:"Cuándo lo deja",semana_critica:"Semana crítica",edad:"Edad",prueba_sentadillas:"Sentadillas en 30 s",
+      prueba_flexiones:"Flexiones en 30 s",tipo_flexion:"Tipo de flexión",calorias_estimadas:"Calorías estimadas","q16-no-gusta":"No le gusta",q17:"Horario",q18:"Agua al día",q19:"Revisión","q20-nota":"Nota"
+    };
     var LABELS = {
       nombre_completo:"Nombre completo", fecha_nacimiento:"Fecha nacimiento", genero:"Género",
       whatsapp:"WhatsApp", ocupacion:"Ocupación", peso_kg:"Peso (kg)", altura_cm:"Altura (cm)",
@@ -1622,10 +1681,23 @@
       hidratacion:"Hidratación", suplementos:"Suplementos", suplementos_detalle:"Detalle suplementos",
       gym_nombre:"Gimnasio", gym_horario:"Horario en el gym", compania_gym:"Entrena con",
       motivacion:"Motivación", que_fallo:"Qué le ha fallado antes", extra:"Notas extra",
-      fecha_intake:"Fecha de intake"
+      veces_dejado:"Veces que lo dejó", cuando_deja:"Cuándo lo deja", semana_critica:"Semana crítica", edad:"Edad",
+      prueba_sentadillas:"Sentadillas en 30 s", prueba_flexiones:"Flexiones en 30 s", tipo_flexion:"Tipo de flexión",
+      calorias_estimadas:"Calorías estimadas", fecha_intake:"Fecha de intake"
     };
 
-    var html = "<h1>Intakes de alumnos</h1>";
+    var html = "<h1>Solicitudes y cuestionarios</h1>";
+    var nuevas = window.db.getSolicitudes().filter(function(s){ return s.estado === "nueva"; });
+    html += "<div class='coach-card'><h3 style='margin-bottom:12px;'>Quieren empezar (" + nuevas.length + ")</h3>" +
+      (nuevas.length ? nuevas.map(function(s){
+        var d = s.datos || {}, wa = numeroWA(s.whatsapp);
+        return "<div style='padding:12px 0;border-top:1px solid rgba(0,0,0,0.06);'><strong>" + s.nombre + "</strong> · " + new Date(s.creado).toLocaleDateString("es") +
+          "<details style='margin:6px 0;font-size:13px;'><summary>Ver respuestas</summary>" + Object.keys(d).filter(function(k){ return d[k] != null && String(d[k]).length; }).map(function(k){
+            return "<div style='margin-top:4px;'><span style='color:#8E8E93;'>" + (ETIQ_SOL[k]||LABELS[k]||k) + ":</span> " + (Array.isArray(d[k]) ? d[k].join(", ") : d[k]) + "</div>"; }).join("") + "</details>" +
+          (wa ? "<a class='btn-coach secondary' style='font-size:12px;padding:7px 14px;text-decoration:none;' target='_blank' rel='noopener' href='https://wa.me/" + wa + "'>Escribirle</a> " : "") +
+          "<button class='btn-coach sol-crear' data-id='" + s.id + "' style='font-size:12px;padding:7px 14px;'>Crear alumno</button> " +
+          "<button class='btn-coach secondary sol-listo' data-id='" + s.id + "' style='font-size:12px;padding:7px 14px;'>Descartar</button></div>";
+      }).join("") : "<p style='color:#777;'>Cuando alguien complete «Quiero empezar» aparecerá aquí.</p>") + "</div>";
 
     var conIntake = alumnos.filter(function(a){
       var d = getIntake(a.id); return Object.keys(d).length > 0;
@@ -1643,7 +1715,7 @@
         var fotos = window.db.getFotos(a.id);
         var fotoUrl = fotos.length ? fotos[fotos.length-1].url : null;
         var regs = window.db.getRegistros(a.id);
-        var diasSin = regs.length ? Math.round((new Date()-new Date(regs[regs.length-1].fecha))/86400000) : 999;
+        var diasSin = regs.length ? Math.round((new Date()-new Date(regs[regs.length-1].fecha+"T12:00"))/86400000) : 999;
         var activo = diasSin <= 3;
         var statusColor = activo?"#34C759":(diasSin>7?"#FF453A":"#FF9500");
 
@@ -1652,7 +1724,7 @@
             '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid rgba(0,0,0,0.06);">' +
               (fotoUrl
                 ? '<img src="'+fotoUrl+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid '+statusColor+';">'
-                : '<div style="width:56px;height:56px;border-radius:50%;background:rgba(200,224,0,0.12);border:3px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#C8E000;">'+a.nombre[0].toUpperCase()+'</div>') +
+                : '<div style="width:56px;height:56px;border-radius:50%;background:rgba(200,224,0,0.12);border:3px solid '+statusColor+';display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#5A8000;">'+inicial(a)+'</div>') +
               '<div>' +
                 '<div style="font-size:17px;font-weight:800;color:#1C1C1E;">'+a.nombre+' '+(a.apellido||"")+'</div>' +
                 '<div style="font-size:11px;color:#8E8E93;margin-top:3px;">'+(intake.fecha_intake?new Date(intake.fecha_intake).toLocaleDateString("es"):"")+'</div>' +
@@ -1681,81 +1753,21 @@
     }
 
     $("#sec-intakes").innerHTML = html;
+    document.querySelectorAll(".sol-listo").forEach(function(b){
+      b.addEventListener("click", function(){ window.db.atenderSolicitud(this.getAttribute("data-id")); window.render_intakes(); });
+    });
+    document.querySelectorAll(".sol-crear").forEach(function(b){
+      b.addEventListener("click", function(){
+        var id = this.getAttribute("data-id"), s = nuevas.find(function(x){ return x.id === id; }), p = s.nombre.trim().split(/\s+/);
+        abrirModalAlumno({ nombre:p[0], apellido:p.slice(1).join(" "), whatsapp:numeroWA(s.whatsapp), datos:s.datos||{} }, function(a){
+          // Lo que ya contestó pasa a su ficha: no se le pregunta dos veces
+          if(s.datos && s.datos.objetivos) window.db.setDato(a.id, "intake", Object.assign({ fecha_intake:s.creado }, s.datos));
+          window.db.atenderSolicitud(id); window.render_intakes(); });
+      });
+    });
 
     document.querySelectorAll(".int-notif").forEach(function(b){
       b.addEventListener("click", function(){ abrirModalNotificar(this.getAttribute("data-id"), this.getAttribute("data-nombre")); });
-    });
-  };
-
-  // ── MULTI-GYM TOGGLE (PARTE 3) ───────────────────────────
-  window.render_modo_gym = function(){
-    var modos = JSON.parse(localStorage.getItem("fitapp_gyms_coach")||"[]");
-    var modoActivo = localStorage.getItem("fitapp_gym_activo") || "";
-    if(modos.length === 0) return "";
-    var html = "<div class='coach-card' style='margin-bottom:16px;'>" +
-      "<h3 style='margin-bottom:10px;'>🏢 Gimnasio activo</h3>" +
-      "<div style='display:flex;gap:8px;flex-wrap:wrap;'>" +
-      modos.map(function(g){
-        var activo = g.id === modoActivo;
-        return "<button class='btn-coach" + (activo ? "" : " secondary") + "' onclick='window.setGymActivo(\"" + g.id + "\")' style='font-size:13px;'>" +
-          (activo ? "✓ " : "") + g.nombre + "</button>";
-      }).join("") +
-      "</div></div>";
-    return html;
-  };
-  window.setGymActivo = function(id){
-    localStorage.setItem("fitapp_gym_activo", id);
-    window.render_gym();
-  };
-
-  // Extender render_gym para incluir gestión multi-gym
-  var _render_gym_orig = window.render_gym;
-  window.render_gym = function(){
-    _render_gym_orig();
-    // Agregar panel de gestión multi-gym arriba del contenido
-    var gymMgmt = "<div class='coach-card' style='margin-bottom:16px;'>" +
-      "<h3 style='margin-bottom:10px;'>🔀 Modo multi-gimnasio</h3>" +
-      "<p style='color:#999;font-size:13px;margin-bottom:12px;'>Si trabajas en varios gimnasios, puedes gestionar cada uno por separado y cambiar el gym activo con un toque.</p>" +
-      "<div id='multi-gym-list' style='margin-bottom:10px;'></div>" +
-      "<button class='btn-coach secondary' id='btn-add-gym' style='font-size:13px;'>+ Agregar gimnasio</button></div>";
-    var main = $("#sec-gym");
-    var h1 = main.querySelector("h1");
-    if(h1) h1.insertAdjacentHTML("afterend", gymMgmt);
-
-    var modos = JSON.parse(localStorage.getItem("fitapp_gyms_coach")||"[]");
-    var modoActivo = localStorage.getItem("fitapp_gym_activo") || "";
-    function renderMultiList(){
-      var listEl = document.getElementById("multi-gym-list");
-      if(!listEl) return;
-      var modos2 = JSON.parse(localStorage.getItem("fitapp_gyms_coach")||"[]");
-      if(!modos2.length){ listEl.innerHTML = "<p style='color:#555;font-size:13px;'>Sin gimnasios adicionales.</p>"; return; }
-      listEl.innerHTML = modos2.map(function(g){
-        var activo = g.id === (localStorage.getItem("fitapp_gym_activo")||"");
-        return "<div style='display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(0,0,0,0.06);'>" +
-          "<span style='font-size:13px;" + (activo ? "color:#C8E000;font-weight:700;" : "") + "'>" + (activo ? "✓ " : "") + g.nombre + "</span>" +
-          "<div style='display:flex;gap:6px;'>" +
-          "<button class='btn-coach secondary' style='font-size:11px;padding:5px 10px;' onclick='localStorage.setItem(\"fitapp_gym_activo\",\"" + g.id + "\");window.render_gym();'>Activar</button>" +
-          "<button class='btn-coach danger' style='font-size:11px;padding:5px 10px;' onclick='(function(){var l=JSON.parse(localStorage.getItem(\"fitapp_gyms_coach\")||\"[]\");localStorage.setItem(\"fitapp_gyms_coach\",JSON.stringify(l.filter(function(x){return x.id!==\"" + g.id + "\";})));window.render_gym();})()'>✕</button>" +
-          "</div></div>";
-      }).join("");
-    }
-    renderMultiList();
-
-    var btnAddGym = document.getElementById("btn-add-gym");
-    if(btnAddGym) btnAddGym.addEventListener("click", function(){
-      coachModal("Nuevo gimnasio", "<div class='coach-form'>" +
-        "<label>Nombre del gimnasio</label><input id='ng-nombre' placeholder='Ej: FitZone Norte'>" +
-        "<button class='btn-coach' id='ng-guardar' style='margin-top:12px;'>Agregar</button></div>", function(){
-        $("#ng-guardar").addEventListener("click", function(){
-          var nombre = ($("#ng-nombre").value||"").trim();
-          if(!nombre) return;
-          var gyms = JSON.parse(localStorage.getItem("fitapp_gyms_coach")||"[]");
-          gyms.push({ id: window.db.generarId("gym"), nombre: nombre });
-          localStorage.setItem("fitapp_gyms_coach", JSON.stringify(gyms));
-          window.cerrarCoachModal();
-          window.render_gym();
-        });
-      });
     });
   };
 
@@ -1765,21 +1777,14 @@
     var hoy = new Date();
     var totalMes = 0;
     var vencenProx = [];
-    var pagadosMes = [];
 
     alumnos.forEach(function(a){
       var precio = parseFloat(a.precio_mensual) || 0;
-      var pagos = JSON.parse(localStorage.getItem("fitapp_pagos_" + a.id)||"[]");
-      var ultimoPago = pagos.length ? pagos[pagos.length-1] : null;
+      var pagos = (window.db.getDato(a.id,"pagos")||[]);
+      var mesHoy = window.db.fechaHoy().slice(0,7);
       var proximoVence = a.fecha_pago_proximo || "";
-      var diasRestantes = 999;
-      if(proximoVence){
-        diasRestantes = Math.round((new Date(proximoVence) - hoy) / 86400000);
-      }
-      if(ultimoPago && ultimoPago.mes === (hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0"))){
-        totalMes += precio;
-        pagadosMes.push({ alumno: a, precio: precio, fecha: ultimoPago.fecha });
-      }
+      var diasRestantes = precio > 0 && proximoVence ? Math.round((new Date(proximoVence+"T12:00") - new Date(window.db.fechaHoy()+"T12:00")) / 86400000) : 999;
+      totalMes += pagos.reduce(function(s,p){ return s + (p.mes === mesHoy ? parseFloat(p.monto)||0 : 0); }, 0);
       if(diasRestantes <= 7){
         vencenProx.push({ alumno: a, precio: precio, diasRestantes: diasRestantes, proximoVence: proximoVence });
       }
@@ -1791,16 +1796,16 @@
     html += "<div class='coach-grid-stats'>" +
       "<div class='cstat'><div class='cs-val'>$" + totalMes.toFixed(0) + "</div><div class='cs-label'>Recaudado este mes</div></div>" +
       "<div class='cstat'><div class='cs-val'>" + alumnos.filter(function(a){ return parseFloat(a.precio_mensual) > 0; }).length + "</div><div class='cs-label'>Alumnos con tarifa</div></div>" +
-      "<div class='cstat'><div class='cs-val'>" + vencenProx.length + "</div><div class='cs-label'>Vencen en 7 días</div></div>" +
+      "<div class='cstat'><div class='cs-val'>" + vencenProx.length + "</div><div class='cs-label'>Por cobrar</div></div>" +
       "<div class='cstat'><div class='cs-val'>$" + alumnos.reduce(function(s,a){ return s + (parseFloat(a.precio_mensual)||0); }, 0).toFixed(0) + "</div><div class='cs-label'>Potencial mensual</div></div>" +
     "</div>";
 
     // Alertas próximos vencimientos
     if(vencenProx.length){
-      html += "<div class='coach-card'><h3 style='margin-bottom:12px;color:#C8E000;'>⚠️ Vencen pronto</h3>";
+      html += "<div class='coach-card'><h3 style='margin-bottom:12px;color:#5A8000;'>Por cobrar</h3>";
       vencenProx.forEach(function(v){
-        var label = v.diasRestantes < 0 ? "Vencido hace " + Math.abs(v.diasRestantes) + " días" : (v.diasRestantes === 0 ? "Vence hoy" : "Vence en " + v.diasRestantes + " día" + (v.diasRestantes!==1?"s":""));
-        var color = v.diasRestantes < 0 ? "#FF453A" : (v.diasRestantes <= 2 ? "#C8E000" : "#C8E000");
+        var label = v.diasRestantes < 0 ? "Vencido hace " + Math.abs(v.diasRestantes) + (v.diasRestantes === -1 ? " día" : " días") : (v.diasRestantes === 0 ? "Vence hoy" : "Vence en " + v.diasRestantes + " día" + (v.diasRestantes!==1?"s":""));
+        var color = v.diasRestantes < 0 ? "#FF453A" : (v.diasRestantes <= 2 ? "#B25000" : "#5A8000");
         html += "<div style='display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(0,0,0,0.06);'>" +
           "<div><div style='font-weight:600;'>" + v.alumno.nombre + " " + (v.alumno.apellido||"") + "</div>" +
           "<div style='font-size:12px;color:" + color + ";margin-top:2px;'>" + label + " · $" + (v.precio||0) + "/mes</div></div>" +
@@ -1816,17 +1821,18 @@
     alumnos.forEach(function(a){
       var precio = parseFloat(a.precio_mensual) || 0;
       var vence = a.fecha_pago_proximo || "—";
-      var pagos = JSON.parse(localStorage.getItem("fitapp_pagos_" + a.id)||"[]");
-      var mesPago = hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0");
-      var pagadoEsteMes = pagos.some(function(p){ return p.mes === mesPago; });
-      var estado = precio === 0 ? "<span style='color:#555;'>Sin tarifa</span>" :
-        (pagadoEsteMes ? "<span style='color:#34C759;'>✓ Pagado</span>" : "<span style='color:#FF453A;'>Pendiente</span>");
+      var pagos = (window.db.getDato(a.id,"pagos")||[]);
+      var hoyStr = window.db.fechaHoy();
+      var alDia = !!pagos.length && a.fecha_pago_proximo > hoyStr;
+      var estado = precio === 0 ? "<span style='color:#636366;'>Sin tarifa</span>" :
+        alDia ? "<span style='color:#248A3D;'>Al día</span>" :
+        a.fecha_pago_proximo && a.fecha_pago_proximo < hoyStr ? "<span style='color:#D70015;'>Vencido</span>" : "<span style='color:#B25000;'>Por cobrar</span>";
       html += "<tr><td>" + a.nombre + " " + (a.apellido||"") + "</td>" +
         "<td>$" + (precio||0) + "</td>" +
         "<td>" + vence + "</td>" +
         "<td>" + estado + "</td>" +
         "<td><button class='btn-coach secondary' style='font-size:11px;padding:5px 10px;' onclick='window.abrirEditarTarifa(\"" + a.id + "\")'>Editar</button>" +
-        (precio > 0 && !pagadoEsteMes ? " <button class='btn-coach' style='font-size:11px;padding:5px 10px;' onclick='window.marcarPagoRecibido(\"" + a.id + "\")'>Cobrado</button>" : "") +
+        (precio > 0 && !alDia ? " <button class='btn-coach' style='font-size:11px;padding:5px 10px;' onclick='window.marcarPagoRecibido(\"" + a.id + "\")'>Cobrado</button>" : "") +
         "</td></tr>";
     });
     html += "</table></div>";
@@ -1834,7 +1840,7 @@
     // Historial de pagos
     var todosPagos = [];
     alumnos.forEach(function(a){
-      var pagos = JSON.parse(localStorage.getItem("fitapp_pagos_" + a.id)||"[]");
+      var pagos = (window.db.getDato(a.id,"pagos")||[]);
       pagos.forEach(function(p){ todosPagos.push({ nombre: a.nombre + " " + (a.apellido||""), monto: p.monto, fecha: p.fecha, mes: p.mes }); });
     });
     todosPagos.sort(function(a,b){ return b.fecha > a.fecha ? 1 : -1; });
@@ -1842,7 +1848,7 @@
       html += "<div class='coach-card'><h3 style='margin-bottom:12px;'>Historial de cobros</h3>" +
         "<table class='coach-table'><tr><th>Alumno</th><th>Monto</th><th>Fecha</th><th>Mes</th></tr>";
       todosPagos.slice(0,20).forEach(function(p){
-        html += "<tr><td>" + p.nombre + "</td><td style='color:#C8E000;'>$" + p.monto + "</td><td>" + p.fecha + "</td><td>" + p.mes + "</td></tr>";
+        html += "<tr><td>" + p.nombre + "</td><td style='color:#5A8000;'>$" + p.monto + "</td><td>" + p.fecha + "</td><td>" + p.mes + "</td></tr>";
       });
       html += "</table></div>";
     }
@@ -1850,17 +1856,26 @@
     $("#sec-ingresos").innerHTML = html;
   };
 
+  // 31 de enero + 1 mes = 28 de febrero, no 3 de marzo
+  function sumarMes(f){
+    var d = new Date(f+"T12:00"), dia = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth()+1);
+    d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth()+1, 0).getDate()));
+    return window.db.fechaDe(d);
+  }
+
   window.marcarPagoRecibido = function(alumnoId){
     var a = window.db.getAlumnoPorId(alumnoId);
-    if(!a) return;
+    if(!a || !confirm("¿Registrar el pago de $" + (parseFloat(a.precio_mensual)||0) + " de " + a.nombre + "?")) return;
     var hoy = new Date();
     var mes = hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0");
-    var pagos = JSON.parse(localStorage.getItem("fitapp_pagos_" + alumnoId)||"[]");
+    var pagos = window.db.getDato(alumnoId,"pagos")||[];
     pagos.push({ mes: mes, fecha: window.db.fechaHoy(), monto: parseFloat(a.precio_mensual)||0 });
-    localStorage.setItem("fitapp_pagos_" + alumnoId, JSON.stringify(pagos));
-    // Calcular próximo vencimiento (+1 mes)
-    var proxVence = new Date(hoy); proxVence.setMonth(proxVence.getMonth()+1);
-    a.fecha_pago_proximo = proxVence.toISOString().split("T")[0];
+    window.db.setDato(alumnoId,"pagos",pagos);
+    // Se cuenta desde la fecha que tocaba, para que pagar tarde no regale días;
+    // si llevaba más de un mes sin pagar, el ciclo empieza hoy.
+    var hoyStr = window.db.fechaHoy(), prox = sumarMes(a.fecha_pago_proximo || hoyStr);
+    a.fecha_pago_proximo = prox > hoyStr ? prox : sumarMes(hoyStr);
     window.db.saveAlumno(a);
     window.render_ingresos();
   };
@@ -1882,89 +1897,28 @@
     });
   };
 
-  var LOGO_SVG_COACH =
-    '<svg width="84" height="84" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto;">' +
-      '<rect width="96" height="96" rx="22" fill="#0F1500"/>' +
-      '<rect width="96" height="96" rx="22" fill="#162100" opacity=".8"/>' +
-      '<rect x="30" y="44" width="36" height="8" rx="4" fill="#C8E000"/>' +
-      '<rect x="19" y="38" width="12" height="20" rx="4" fill="#C8E000"/>' +
-      '<rect x="11" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>' +
-      '<rect x="65" y="38" width="12" height="20" rx="4" fill="#C8E000"/>' +
-      '<rect x="76" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>' +
-      '<rect x="43" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>' +
-      '<rect x="51" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>' +
-      '<circle cx="77" cy="19" r="6" fill="#C8E000" opacity=".25"/>' +
-      '<circle cx="77" cy="19" r="3" fill="#C8E000"/>' +
-    '</svg>';
-
-  var FRASES_COACH = [
-    "Tus alumnos llegan lejos porque tú los guías bien.",
-    "Un buen coach cambia vidas, no solo cuerpos.",
-    "La disciplina que enseñas es la que primero practicas.",
-    "Cada alumno es tu mejor resultado.",
-    "El mejor programa es el que tu alumno realmente cumple.",
-    "Liderar con ejemplo es la técnica más poderosa.",
-    "Tu energía de hoy define el entrenamiento de ellos.",
-    "La consistencia construye campeones."
-  ];
-
-  function mostrarSplashCoach(callback){
-    if(!document.getElementById("coach-splash-keyframes")){
-      var ks = document.createElement("style");
-      ks.id = "coach-splash-keyframes";
-      ks.textContent =
-        "@keyframes cspFadeIn{from{opacity:0}to{opacity:1}}" +
-        "@keyframes cspUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}" +
-        "@keyframes cspFadeOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.96)}}";
-      document.head.appendChild(ks);
-    }
-    var frase = FRASES_COACH[new Date().getDay() % FRASES_COACH.length];
-    var alumnos = window.db.getAlumnos();
-    var splash = document.createElement("div");
-    splash.id = "coach-splash";
-    splash.style.cssText =
-      "position:fixed;inset:0;z-index:99999;background:#080808;" +
-      "display:flex;flex-direction:column;align-items:center;" +
-      "animation:cspFadeIn .35s ease both;font-family:'Inter',sans-serif;";
-    splash.innerHTML =
-      '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px;width:100%;">' +
-        '<div style="opacity:0;animation:cspUp .6s .1s cubic-bezier(.34,1.56,.64,1) both;margin-bottom:28px;">' + LOGO_SVG_COACH + '</div>' +
-        '<div style="opacity:0;animation:cspUp .55s .25s ease both;">' +
-          '<div style="font-size:12px;font-weight:700;color:#C8E000;text-transform:uppercase;letter-spacing:2.5px;margin-bottom:8px;">Bienvenido</div>' +
-          '<div style="font-size:40px;font-weight:900;color:#FFF;letter-spacing:-2px;line-height:1.05;margin-bottom:6px;">Coach 💪</div>' +
-          '<div style="font-size:14px;color:rgba(255,255,255,0.38);font-style:italic;max-width:260px;line-height:1.5;">"' + frase + '"</div>' +
-        '</div>' +
-        '<div style="opacity:0;animation:cspUp .5s .4s ease both;margin-top:28px;width:100%;max-width:300px;display:flex;flex-direction:column;gap:8px;">' +
-          '<div style="background:#141414;border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;">' +
-            '<span style="font-size:20px;">👥</span>' +
-            '<div style="text-align:left;">' +
-              '<div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:.8px;font-weight:600;">Tus alumnos</div>' +
-              '<div style="font-size:14px;font-weight:700;color:#FFF;margin-top:1px;">' + alumnos.length + ' activos</div>' +
-            '</div>' +
-          '</div>' +
-          '<div style="background:#141414;border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;">' +
-            '<span style="font-size:20px;">📊</span>' +
-            '<div style="text-align:left;">' +
-              '<div style="font-size:10px;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:.8px;font-weight:600;">Panel</div>' +
-              '<div style="font-size:14px;font-weight:700;color:#FFF;margin-top:1px;">FitCoach Studio</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      '<div style="opacity:0;animation:cspUp .4s .55s ease both;width:100%;text-align:center;padding-bottom:calc(env(safe-area-inset-bottom,0px)+32px);">' +
-        '<button id="csp-btn-entrar" style="height:52px;padding:0 48px;background:#C8E000;color:#1C1C1E;border:none;border-radius:99px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;letter-spacing:-.2px;">Entrar al panel →</button>' +
-      '</div>';
-    document.body.appendChild(splash);
-    function cerrar(){
-      splash.style.animation = "cspFadeOut .4s ease both";
-      setTimeout(function(){ splash.remove(); callback(); }, 400);
-    }
-    var btn = document.getElementById("csp-btn-entrar");
-    if(btn) btn.addEventListener("click", cerrar);
-    setTimeout(cerrar, 5000);
+  function mostrarLoginCoach(cont){
+    var campo = "width:100%;height:50px;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:#1C1C1C;color:#fff;padding:0 16px;font:500 16px Inter,sans-serif;";
+    cont.innerHTML =
+      '<form id="login-coach" style="width:min(340px,88vw);display:flex;flex-direction:column;gap:12px;font-family:Inter,sans-serif;">' +
+        '<div style="color:#fff;font-weight:900;font-size:26px;">Panel del coach</div>' +
+        '<label style="color:#aaa;font-size:13px;" for="lc-correo">Correo</label><input id="lc-correo" type="email" autocomplete="username" required style="' + campo + '">' +
+        '<label style="color:#aaa;font-size:13px;" for="lc-clave">Contraseña</label><input id="lc-clave" type="password" autocomplete="current-password" required style="' + campo + '">' +
+        '<div id="lc-error" role="alert" style="color:#FF6B60;font-size:13px;min-height:18px;"></div>' +
+        '<button style="height:50px;border:0;border-radius:99px;background:#C8E000;color:#1C1C1E;font:800 16px Inter,sans-serif;cursor:pointer;">Entrar</button>' +
+        '<a href="../index.html" style="color:#aaa;font-size:13px;text-align:center;">Volver</a>' +
+      '</form>';
+    document.getElementById("login-coach").addEventListener("submit", function(e){
+      e.preventDefault();
+      var err = document.getElementById("lc-error"); err.textContent = "";
+      window.db.entrarCoach(document.getElementById("lc-correo").value.trim(), document.getElementById("lc-clave").value)
+        .then(function(){ location.reload(); })
+        .catch(function(x){ err.textContent = x.codigo === "red" ? "Sin conexión. Intenta otra vez." : x.codigo === "sin_config" ? "Falta conectar la base de datos." : "Correo o contraseña incorrectos."; });
+    });
   }
 
   document.addEventListener("DOMContentLoaded", function(){
+    document.getElementById("salir-coach").addEventListener("click", function(){ window.db.clearSesion(); });
     document.querySelectorAll("#coach-sidebar [data-sec]").forEach(function(b){
       b.addEventListener("click", function(){ showSec(this.getAttribute("data-sec")); });
     });
@@ -1984,33 +1938,15 @@
     window.db.initCoach()
       .then(function(){
         loadEl.remove();
-        // Seed: crear Anahi Guillen si no existe
-        var alumnos = window.db.getAlumnos();
-        var santiago = alumnos.find(function(a){ return a.codigo==="1111"; });
-        var anahi = alumnos.find(function(a){ return a.nombre==="Anahi" && (a.apellido||"").indexOf("Guillen")!==-1; });
-        if(!anahi){
-          window.db.saveAlumno({
-            nombre:"Anahi", apellido:"Guillen", codigo:"1919",
-            objetivo:"perdida_grasa", nivel:"principiante", activo:true,
-            rutina_id: santiago ? santiago.rutina_id : null,
-            plan_alimentacion_id: santiago ? santiago.plan_alimentacion_id : null
-          });
-        } else {
-          var cambios = {};
-          if(anahi.codigo !== "1919") cambios.codigo = "1919";
-          if(santiago && !anahi.rutina_id) cambios.rutina_id = santiago.rutina_id;
-          if(santiago && !anahi.plan_alimentacion_id) cambios.plan_alimentacion_id = santiago.plan_alimentacion_id;
-          if(Object.keys(cambios).length) window.db.updateAlumno(anahi.id, cambios);
-        }
-        mostrarSplashCoach(function(){ showSec("dashboard"); });
+        showSec("dashboard");
       })
       .catch(function(err){
+        if(err.codigo === "sin_sesion"){ mostrarLoginCoach(loadEl); return; }
         console.error("[coach] db.initCoach error:", err);
         loadEl.innerHTML =
-          '<div style="text-align:center;color:#ff6b6b;padding:32px;">' +
-            '<div style="font-size:36px;margin-bottom:12px;">⚠️</div>' +
-            '<div style="font-weight:700;">Sin conexión a Supabase</div>' +
-            '<div style="color:rgba(255,255,255,0.5);font-size:13px;margin-top:8px;">Verifica SB_URL y SB_KEY en db.js</div>' +
+          '<div style="text-align:center;color:#fff;padding:32px;font-family:Inter,sans-serif;">' +
+            '<div style="font-weight:700;margin-bottom:16px;">No se pudo conectar. Revisa tu internet.</div>' +
+            '<button class="btn-coach" onclick="location.reload()">Reintentar</button>' +
           '</div>';
       });
   });

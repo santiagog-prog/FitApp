@@ -29,6 +29,8 @@
   window.mostrarToast = function(texto){
     var t = document.createElement("div");
     t.className = "toast";
+    t.setAttribute("role", "status");
+    document.querySelectorAll(".toast").forEach(function(v){ v.remove(); }); // uno a la vez
     t.textContent = texto;
     document.body.appendChild(t);
     setTimeout(function(){ t.remove(); }, 3000);
@@ -64,8 +66,8 @@
   // ── TOASTS HUMANIZADOS ──────────────────────────────────
   window.toastConfirmacionCoach = function(accion){
     var mensajes = {
-      foto_progreso:  "Jimmy verá tu evolución en tu próxima revisión 📸",
-      video_tecnica:  "Tu video está listo — Jimmy lo revisará pronto 🎥",
+      foto_progreso:  "Tu coach verá esta foto en tu próxima revisión",
+      video_tecnica:  "Tu coach revisará el video pronto",
       sesion_completa:"¡Bien hecho! Tu coach puede ver que completaste esto 💪",
       habito:         "Sigue así — la constancia es lo que más valora tu coach 🔥"
     };
@@ -103,6 +105,7 @@
     document.body.appendChild(overlay);
     document.getElementById("btn-empezar-bienvenida").addEventListener("click", function(){
       localStorage.setItem("fitapp_bienvenida_" + alumno.id, "true");
+      window.init_inicio(); // la pantalla de atrás aún no se había dibujado
       overlay.style.opacity = "0";
       overlay.style.transition = "opacity 0.4s";
       setTimeout(function(){ overlay.remove(); }, 400);
@@ -115,7 +118,7 @@
     ids.forEach(function(id, i){
       var def = window.db.MEDALLAS_DEF.filter(function(m){ return m.id === id; })[0];
       if(!def) return;
-      setTimeout(function(){ window.mostrarToast("🏆 ¡Medalla desbloqueada! " + def.nombre); }, i * 1200);
+      setTimeout(function(){ window.mostrarToast("🏆 ¡Medalla desbloqueada! " + def.nombre); }, i * 2200);
     });
   };
 })();

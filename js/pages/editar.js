@@ -28,54 +28,31 @@
     var alumno = window.db.getAlumnoPorId(window.ALUMNO_ID);
     if(!alumno) return;
 
-    var plan = alumno.plan_alimentacion_id ? window.db.getPlanPorId(alumno.plan_alimentacion_id) : null;
+    document.getElementById("app-header").innerHTML =
+      "<div class='ah-top'><div></div></div><div class='ah-title'>Editar perfil</div>";
     var pesos = window.db.getPesos ? window.db.getPesos(alumno.id) : [];
-    var ultimoPeso = pesos.length > 0 ? pesos[pesos.length-1].valor : (alumno.peso_kg || "");
+    var ultimoPeso = pesos.length > 0 ? pesos[pesos.length-1].kg : (alumno.peso_kg || "");
 
     var html =
       "<div style='padding-bottom:100px;'>" +
 
-      // Header
-      "<div style='padding:20px 16px 12px;'>" +
-        "<div style='font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--text);'>Editar perfil</div>" +
-        "<div style='font-size:14px;color:var(--text-muted);margin-top:2px;'>Actualiza tus datos y configuración</div>" +
-      "</div>" +
+      "<div style='height:16px;'></div>" +
 
       // Datos personales
       renderSeccion("Datos personales",
         renderFila("Nombre", "ed-nombre", "text", alumno.nombre, "Tu nombre") +
-        renderFila("Peso actual (kg)", "ed-peso", "number", ultimoPeso, "65") +
-        renderFila("Altura (cm)", "ed-altura", "number", alumno.altura_cm || "", "167") +
+        renderFila("Altura (cm)", "ed-altura", "number", alumno.altura || alumno.altura_cm || "", "167") +
         renderFila("Edad (años)", "ed-edad", "number", alumno.edad || "", "19") +
         "<div style='padding:12px 16px 4px;'>" +
           "<div style='font-size:13px;font-weight:600;color:var(--text-muted);margin-bottom:6px;'>Objetivo</div>" +
           "<div id='ed-objetivo-opts' style='display:flex;gap:8px;flex-wrap:wrap;'>" +
-            ["Definición", "Volumen", "Mantenimiento", "Fuerza"].map(function(obj){
-              var sel = (alumno.objetivo || "Definición") === obj;
-              return "<button class='ed-obj-btn' data-obj='" + obj + "' style='padding:7px 14px;border-radius:50px;border:1.5px solid " + (sel?"#C8E000":"var(--border)") + ";background:" + (sel?"#C8E000":"var(--surface)") + ";color:" + (sel?"#1C1C1E":"var(--text)") + ";font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;'>" + obj + "</button>";
+            [["perdida_grasa","Perder grasa"],["ganancia_muscular","Ganar músculo"],["mantenimiento","Mantenerme"]].map(function(par){
+              var obj = par[0];
+              var sel = alumno.objetivo === obj;
+              return "<button class='ed-obj-btn' data-obj='" + obj + "' style='padding:7px 14px;border-radius:50px;border:1.5px solid " + (sel?"#C8E000":"var(--border)") + ";background:" + (sel?"#C8E000":"var(--surface)") + ";color:" + (sel?"#1C1C1E":"var(--text)") + ";font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;'>" + par[1] + "</button>";
             }).join("") +
           "</div>" +
         "</div>"
-      ) +
-
-      // Dieta
-      renderSeccion("Plan de alimentación",
-        (function(){
-          var planes = window.db.getPlanes ? window.db.getPlanes() : [];
-          if(!planes.length) return "<div style='padding:16px;color:var(--text-muted);font-size:14px;'>No hay planes disponibles.</div>";
-          return planes.map(function(p){
-            var activo = plan && plan.id === p.id;
-            return "<div class='ed-plan-row' data-plan='" + p.id + "' style='display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--border);cursor:pointer;'>" +
-              "<div>" +
-                "<div style='font-size:15px;font-weight:600;color:var(--text);'>" + p.nombre + "</div>" +
-                "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>" + (p.calorias_objetivo||0) + " kcal · " + (p.proteinas_g||0) + "g prot</div>" +
-              "</div>" +
-              "<div style='width:22px;height:22px;border-radius:50%;border:2px solid " + (activo?"#C8E000":"var(--border)") + ";background:" + (activo?"#C8E000":"transparent") + ";display:flex;align-items:center;justify-content:center;'>" +
-                (activo ? "<svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='#1C1C1E' stroke-width='3' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>" : "") +
-              "</div>" +
-            "</div>";
-          }).join("");
-        })()
       ) +
 
       // Registro de peso
@@ -111,7 +88,7 @@
     page().innerHTML = html;
 
     // Objetivo pills
-    var objSeleccionado = alumno.objetivo || "Definición";
+    var objSeleccionado = alumno.objetivo;
     page().querySelectorAll(".ed-obj-btn").forEach(function(btn){
       btn.addEventListener("click", function(){
         objSeleccionado = this.getAttribute("data-obj");
@@ -124,41 +101,27 @@
       });
     });
 
-    // Plan selection
-    var planSeleccionado = alumno.plan_alimentacion_id;
-    page().querySelectorAll(".ed-plan-row").forEach(function(row){
-      row.addEventListener("click", function(){
-        planSeleccionado = this.getAttribute("data-plan");
-        page().querySelectorAll(".ed-plan-row").forEach(function(r){
-          var activo = r.getAttribute("data-plan") === planSeleccionado;
-          var dot = r.querySelector("div[style*='border-radius:50%']");
-          if(dot){
-            dot.style.borderColor = activo ? "#C8E000" : "var(--border)";
-            dot.style.background = activo ? "#C8E000" : "transparent";
-            dot.innerHTML = activo ? "<svg width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='#1C1C1E' stroke-width='3' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>" : "";
-          }
-        });
-      });
-    });
-
     // Guardar peso individual
     document.getElementById("ed-btn-peso").addEventListener("click", function(){
-      var val = parseFloat(document.getElementById("ed-nuevo-peso").value);
-      if(!val || val < 30 || val > 300){ window.mostrarToast("⚠️ Peso inválido"); return; }
+      var val = parseFloat(document.getElementById("ed-nuevo-peso").value.replace(",", "."));
+      if(!val || val < 30 || val > 300){ window.mostrarToast("Escribe un peso entre 30 y 300 kg"); return; }
       if(window.db.addPeso) window.db.addPeso(alumno.id, val);
       window.mostrarToast("✓ " + val + " kg registrado");
-      document.getElementById("ed-nuevo-peso").value = "";
+      window.mostrarMedallasNuevas(window.db.checkMedallas(alumno.id));
+      window.init_editar();
     });
 
     // Guardar todo
     document.getElementById("ed-btn-guardar").addEventListener("click", function(){
+      function entre(id, min, max){ var v = parseInt(document.getElementById(id).value, 10); return v >= min && v <= max ? v : 0; }
+      if((document.getElementById("ed-altura").value && !entre("ed-altura", 100, 230)) || (document.getElementById("ed-edad").value && !entre("ed-edad", 12, 100))){
+        window.mostrarToast("Revisa la altura y la edad"); return;
+      }
       var cambios = {
         nombre: (document.getElementById("ed-nombre").value || alumno.nombre).trim(),
-        peso_kg: parseFloat(document.getElementById("ed-peso").value) || alumno.peso_kg,
-        altura_cm: parseInt(document.getElementById("ed-altura").value) || alumno.altura_cm,
-        edad: parseInt(document.getElementById("ed-edad").value) || alumno.edad,
-        objetivo: objSeleccionado,
-        plan_alimentacion_id: planSeleccionado
+        altura_cm: entre("ed-altura", 100, 230) || alumno.altura,
+        edad: entre("ed-edad", 12, 100) || alumno.edad,
+        objetivo: objSeleccionado
       };
       if(window.db.updateAlumno) window.db.updateAlumno(alumno.id, cambios);
       window.mostrarToast("✓ Perfil actualizado");

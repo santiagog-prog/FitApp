@@ -2,7 +2,7 @@
 // Strategy: pre-cache app shell on install, stale-while-revalidate for assets,
 // network-first for navigation. Works offline indefinitely.
 
-var CACHE = "fitapp-shell-v20260821i";
+var CACHE = "fitapp-shell-v20261229g";
 
 // App shell — files that must be available offline
 var SHELL = [
@@ -14,6 +14,10 @@ var SHELL = [
   "./styles/global.css",
   "./styles/alumno.css",
   "./styles/coach.css",
+  "./intake.html",
+  "./js/diagnostico.js",
+  "./js/grafica.js",
+  "./js/config.js",
   "./js/db.js",
   "./js/shared.js",
   "./js/fitscore.js",
@@ -45,7 +49,7 @@ self.addEventListener("install", function(event){
     caches.open(CACHE).then(function(cache){
       // addAll is all-or-nothing; individual failures logged but don't abort
       return Promise.allSettled(SHELL.map(function(url){
-        return cache.add(url).catch(function(err){
+        return cache.add(new Request(url, { cache:"reload" })).catch(function(err){
           console.warn("[SW] Failed to cache:", url, err);
         });
       }));
@@ -80,9 +84,11 @@ self.addEventListener("fetch", function(event){
   if(req.mode === "navigate"){
     event.respondWith(
       fetch(req).catch(function(){
-        // Offline: return the cached alumno app shell
-        return caches.match("./alumno/index.html")
-          .then(function(r){ return r || caches.match("./index.html"); });
+        // Sin internet: la misma página que pidió; si no está guardada, la portada
+        return caches.match(req, { ignoreSearch:true })
+          .then(function(r){ return r || caches.match(new URL("index.html", url).href); })
+          .then(function(r){ return r || caches.match("./index.html"); })
+          .then(function(r){ return r || Response.error(); });
       })
     );
     return;
@@ -99,7 +105,10 @@ self.addEventListener("fetch", function(event){
             cache.put(req, response.clone());
           }
           return response;
-        }).catch(function(){ return null; });
+        }).catch(function(){
+          // Lo precargado se guarda sin "?v="; solo se usa así cuando no hay red
+          return cache.match(req, { ignoreSearch:true }).then(function(r){ return r || Response.error(); });
+        });
 
         // Return cached immediately if available, otherwise wait for network
         return cached || networkFetch;

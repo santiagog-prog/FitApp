@@ -1,553 +1,745 @@
 // ════════════════════════════════════════════════════════════
-// ejercicio-animaciones.js — SVG técnicos con CSS keyframes
-// ViewBox 0 0 120 140 — CSS prefix único por tipo (sin conflictos)
+// ejercicio-animaciones.js — Canvas 60fps multi-fase (7-9s)
+// Anatomía real, segmentos gruesos, texto de fase animado
 // ════════════════════════════════════════════════════════════
 (function(){
 "use strict";
 
-// ── Técnica de cada tipo ──────────────────────────────────
+// ── Traducción automática de nombres inglés → español ──────
+var TRADUCCIONES = {
+  "pec deck":          "Aperturas en máquina",
+  "peck deck":         "Aperturas en máquina",
+  "chest fly":         "Aperturas con mancuerna",
+  "cable fly":         "Aperturas en polea",
+  "bench press":       "Press de banca con barra",
+  "incline press":     "Press inclinado con barra",
+  "decline press":     "Press declinado",
+  "overhead press":    "Press militar",
+  "shoulder press":    "Press de hombro",
+  "lat pulldown":      "Jalón al pecho",
+  "pull down":         "Jalón al pecho",
+  "seated row":        "Remo en polea baja",
+  "cable row":         "Remo en polea",
+  "barbell row":       "Remo con barra",
+  "deadlift":          "Peso muerto",
+  "rdl":               "Peso muerto rumano",
+  "romanian":          "Peso muerto rumano",
+  "squat":             "Sentadilla",
+  "leg press":         "Prensa de piernas",
+  "leg extension":     "Extensión de cuádriceps",
+  "leg curl":          "Curl femoral",
+  "hip thrust":        "Empuje de cadera",
+  "glute bridge":      "Puente de glúteos",
+  "lunge":             "Zancada",
+  "split squat":       "Sentadilla búlgara",
+  "bulgarian":         "Sentadilla búlgara",
+  "calf raise":        "Elevación de talones",
+  "bicep curl":        "Curl de bíceps",
+  "hammer curl":       "Curl martillo",
+  "preacher curl":     "Curl en predicador",
+  "tricep pushdown":   "Extensión de tríceps en polea",
+  "skull crusher":     "Press francés",
+  "overhead extension":"Extensión de tríceps sobre la cabeza",
+  "lateral raise":     "Elevaciones laterales",
+  "front raise":       "Elevaciones frontales",
+  "face pull":         "Jalón a la cara",
+  "shrug":             "Encogimiento de hombros",
+  "pull up":           "Dominadas",
+  "chin up":           "Dominadas supinas",
+  "push up":           "Flexiones",
+  "dip":               "Fondos en paralelas",
+  "plank":             "Plancha abdominal",
+  "crunch":            "Crunch abdominal",
+  "sit up":            "Abdominales",
+  "russian twist":     "Giro ruso",
+  "mountain climber":  "Escalador",
+  "burpee":            "Burpee",
+  "treadmill":         "Cinta de correr",
+  "bike":              "Bicicleta estática"
+};
+
+window.traducirEjercicio = function(nombre){
+  if(!nombre) return nombre;
+  var lower = nombre.toLowerCase().trim();
+  if(TRADUCCIONES[lower]) return TRADUCCIONES[lower];
+  var keys = Object.keys(TRADUCCIONES);
+  for(var i=0; i<keys.length; i++){
+    if(lower.indexOf(keys[i]) !== -1) return TRADUCCIONES[keys[i]];
+  }
+  return nombre;
+};
+
+// ── Técnica por tipo ───────────────────────────────────────
 window.TECNICA_EJ = {
   press: {
     musculos: "Pecho · Tríceps · Deltoides anterior",
     pasos: [
-      "Hombros atrás y abajo, espalda con arco natural",
-      "Baja la barra controlado hasta el esternón inferior",
-      "Codos a ~75° del cuerpo — no completamente abiertos"
+      "Hombros atrás y abajo, espalda con arco natural contra el banco",
+      "Baja controlado (~3s) hasta que la barra toque el esternón inferior",
+      "Codos a 75° del cuerpo — no completamente abiertos al costado"
     ]
   },
   squat: {
-    musculos: "Cuádriceps · Glúteos · Isquios",
+    musculos: "Cuádriceps · Glúteos · Isquiotibiales",
     pasos: [
-      "Pecho erguido, core muy apretado todo el recorrido",
-      "Rodillas siguiendo la dirección de los pies",
-      "Baja hasta muslos paralelos o más, talones en suelo"
+      "Pecho erguido y core muy apretado durante todo el recorrido",
+      "Rodillas siguiendo exactamente la dirección de los pies",
+      "Baja hasta muslos paralelos o más — talones siempre en el suelo"
     ]
   },
   deadlift: {
     musculos: "Erector espinal · Glúteos · Isquios · Trapecio",
     pasos: [
-      "Espalda plana, barra sobre el medio del pie",
-      "Hombros y cadera suben juntos (ni primero uno ni otro)",
-      "Desliza la barra pegada a las piernas todo el recorrido"
+      "Espalda plana (no redonda), barra sobre el medio del pie",
+      "Hombros y cadera suben juntos — ni primero uno ni el otro",
+      "Desliza la barra pegada a las piernas durante todo el tirón"
     ]
   },
   curl: {
-    musculos: "Bíceps braquial · Braquialis",
+    musculos: "Bíceps braquial · Braquialis · Braquiorradial",
     pasos: [
-      "Codos pegados a los lados del cuerpo — no los muevas",
-      "Sube en 1 segundo, baja controlado en 2-3 segundos",
-      "Supina la muñeca al curvar para máxima contracción"
+      "Codos fijos a los lados — solo el antebrazo se mueve",
+      "Sube en 1s, baja en 2-3s para mayor tensión muscular",
+      "Supina la muñeca al curvar para máxima contracción del bíceps"
     ]
   },
   row: {
     musculos: "Dorsal ancho · Romboides · Bíceps",
     pasos: [
-      "Bisagra en cadera, espalda completamente plana",
-      "Lleva el codo hacia la cadera, no hacia la axila",
-      "Retrae el omóplato 1 segundo en la contracción máxima"
+      "Bisagra en la cadera con espalda completamente plana",
+      "Lleva el codo hacia la cadera (no hacia la axila)",
+      "Retrae el omóplato 1 segundo en el punto de contracción máxima"
     ]
   },
   shoulder: {
-    musculos: "Deltoides medial · Trapecio superior",
+    musculos: "Deltoides medial · Trapecio superior · Supraespinoso",
     pasos: [
-      "Codos ligeramente doblados durante todo el recorrido",
-      "Sube solo hasta la altura del hombro, no más arriba",
-      "Controla la bajada en 2-3 segundos para más trabajo"
+      "Codos ligeramente doblados durante todo el recorrido — no rígidos",
+      "Sube solo hasta la altura del hombro, ni un centímetro más",
+      "Baja en 2-3 segundos para activar más el deltoides"
     ]
   },
   pull: {
-    musculos: "Dorsal ancho · Bíceps · Romboides",
+    musculos: "Dorsal ancho · Bíceps · Romboides · Infraespinoso",
     pasos: [
-      "Activa los dorsales antes de jalar — hombros abajo",
-      "Lleva el pecho hacia la barra, codos a los lados",
-      "Control total en la bajada, brazo casi extendido"
+      "Activa los dorsales antes de jalar — hombros bajos y atrás",
+      "Lleva el pecho hacia la barra, codos pegados al costado",
+      "Control total en la bajada, brazo casi completamente extendido"
+    ]
+  },
+  pecdeck: {
+    musculos: "Pectoral mayor (porción esternal) · Coracobraquial",
+    pasos: [
+      "Codos a la altura de los hombros en semicírculo constante",
+      "El pecho es quien mueve — no los brazos — cierra como un abrazo",
+      "Abre lentamente hasta sentir estiramiento pectoral — no abras de golpe"
     ]
   },
   ohp: {
     musculos: "Deltoides anterior · Tríceps · Trapecio",
     pasos: [
-      "Barra a nivel de clavículas, muñecas rectas",
-      "Empuja la cabeza ligeramente atrás al pasar la barra",
-      "Bloquea arriba con las orejas entre los brazos"
+      "Barra apoyada en clavículas, muñecas rectas alineadas con los codos",
+      "Empuja la cabeza ligeramente atrás al pasar la barra por la cara",
+      "Bloquea arriba con las orejas entre los brazos — hombros activos"
     ]
   },
   core: {
-    musculos: "Recto abdominal · Oblicuos · Transverso",
+    musculos: "Recto abdominal · Oblicuos · Transverso abdominal",
     pasos: [
-      "Lumbar pegada al suelo durante todo el movimiento",
-      "Exhala al subir, inhala al bajar — nunca retengas",
-      "Mueve el torso, no el cuello — manos detrás de orejas"
+      "Lumbar pegada al suelo durante todo el movimiento sin excepción",
+      "Exhala al subir contrayendo el abdomen, inhala al bajar",
+      "Mueve el torso, nunca el cuello — manos detrás de las orejas"
     ]
   },
   cardio: {
     musculos: "Sistema cardiovascular · Cuádriceps · Gemelos",
     pasos: [
-      "Frecuencia cardíaca en zona aeróbica (60-75% FC max)",
-      "Postura erguida, mirada al frente, hombros relajados",
-      "Respira rítmicamente — 3 pasos inhalar, 3 pasos exhalar"
+      "Frecuencia cardíaca en zona aeróbica: 60-75% de tu FC máxima",
+      "Postura erguida, mirada al frente, hombros completamente relajados",
+      "Respira rítmicamente — inhala por la nariz, exhala por la boca"
     ]
   },
   lunge: {
-    musculos: "Cuádriceps · Glúteos · Isquios",
+    musculos: "Cuádriceps · Glúteos · Isquiotibiales",
     pasos: [
-      "Paso largo hacia adelante, torso erguido",
-      "Rodilla trasera desciende cerca del suelo sin tocar",
-      "Empuja con el talón delantero para volver al inicio"
+      "Paso largo hacia adelante, torso erguido sin inclinarte",
+      "La rodilla trasera desciende cerca del suelo sin golpearlo",
+      "Empuja con el talón de la pierna delantera para volver al inicio"
     ]
   },
   default: {
     musculos: "Músculos del grupo trabajado",
     pasos: [
-      "Controla la fase excéntrica (bajada) en 2-3 segundos",
-      "Mantén forma correcta — nunca sacrifiques técnica por peso",
-      "Respira correctamente durante todo el movimiento"
+      "Controla la fase excéntrica (bajada) en 2-3 segundos siempre",
+      "Nunca sacrifiques la técnica correcta por usar más peso",
+      "Respira de manera controlada durante todo el movimiento"
     ]
   }
 };
 
-// ── Colores ────────────────────────────────────────────────
-var C = {
-  body:   "#374151",   // gris oscuro — partes del cuerpo
-  light:  "#9CA3AF",   // gris medio — elementos secundarios
-  accent: "#C8E000",   // lima — peso/movimiento
-  dark:   "#5A8000",   // lima oscuro — placas/peso
-  muscle: "rgba(200,224,0,0.15)", // zona muscular activa
-  floor:  "#D1D5DB"    // suelo
-};
+// ── Canvas drawing helpers ─────────────────────────────────
+function lerp(a, b, t){ return a + (b - a) * t; }
+function clamp(v, lo, hi){ return v < lo ? lo : v > hi ? hi : v; }
+function ease(t){ t = clamp(t,0,1); return t<0.5 ? 2*t*t : -1+(4-2*t)*t; }
+function phaseT(t, start, end){ if(end<=start) return 0; return clamp((t-start)/(end-start),0,1); }
 
-// ── Helper SVG wrapper ─────────────────────────────────────
-function S(style_content, body_content){
-  return '<svg viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">' +
-    '<style>' + style_content + '</style>' +
-    body_content +
-  '</svg>';
+function drawLimb(ctx, x1, y1, x2, y2, w, color){
+  ctx.save();
+  ctx.strokeStyle = color||"#2D3748"; ctx.lineWidth=w; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+}
+function drawHead(ctx, cx, cy, r){
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.strokeStyle="#2D3748"; ctx.lineWidth=4; ctx.fillStyle="rgba(255,255,255,0)"; ctx.stroke();
+  ctx.restore();
+}
+function drawJoint(ctx, x, y, r){
+  ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle="#2D3748"; ctx.fill(); ctx.restore();
+}
+function drawBarbell(ctx, cx, cy, bw){
+  var ph=24, pw=12;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(cx-bw/2, cy-4, bw, 8, 3);
+  ctx.fillStyle="#C8E000"; ctx.fill();
+  [[cx-bw/2-pw, cy-ph/2],[cx+bw/2, cy-ph/2]].forEach(function(p){
+    ctx.beginPath(); ctx.roundRect(p[0], p[1], pw, ph, 3); ctx.fillStyle="#5A8000"; ctx.fill();
+  });
+  ctx.restore();
+}
+function drawDumbbell(ctx, cx, cy, angle){
+  ctx.save(); ctx.translate(cx,cy); if(angle) ctx.rotate(angle);
+  ctx.beginPath(); ctx.roundRect(-14,-4,28,8,3); ctx.fillStyle="#C8E000"; ctx.fill();
+  [[-26,-11],[12,-11]].forEach(function(p){
+    ctx.beginPath(); ctx.roundRect(p[0],p[1],14,22,3); ctx.fillStyle="#5A8000"; ctx.fill();
+  });
+  ctx.restore();
+}
+function drawBench(ctx, x1, y, w, h){
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x1, y, w, h, 6);
+  ctx.fillStyle="#E2E8F0"; ctx.fill(); ctx.strokeStyle="#CBD5E0"; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.restore();
+}
+function drawFloor(ctx, W, y){
+  ctx.save(); ctx.strokeStyle="#D1D5DB"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); ctx.restore();
+}
+function drawMuscle(ctx, x, y, rx, ry, alpha){
+  ctx.save(); ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  ctx.fillStyle="rgba(200,224,0,"+(alpha||0.18)+")"; ctx.fill(); ctx.restore();
+}
+function drawPhase(ctx, W, H, label, active){
+  ctx.save();
+  ctx.font="bold 10.5px system-ui,sans-serif";
+  ctx.fillStyle = active ? "#C8E000" : "#9CA3AF";
+  ctx.textAlign="center"; ctx.fillText(label, W/2, H-8); ctx.restore();
 }
 
-// Stroke helper
-var SB = 'stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"';
-var SL = 'stroke="' + C.light + '" stroke-width="2" stroke-linecap="round" fill="none"';
+// ── DRAW FUNCTIONS ────────────────────────────────────────
 
-var ANIMS = {};
+var DRAW = {};
 
-// ════════════════════════════════════════════════════════════
-// BENCH PRESS — Vista lateral, persona acostada
-// ════════════════════════════════════════════════════════════
-ANIMS.press = S(
-  // CSS: grupo barra sube/baja, brazos siguen
-  '.bp-bar{animation:bp-bar-mv 1.9s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes bp-bar-mv{0%,100%{transform:translateY(0)}50%{transform:translateY(-22px)}}' +
-  '.bp-arm{animation:bp-arm-mv 1.9s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:33px 78px;}' +
-  '@keyframes bp-arm-mv{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-20deg)}}',
+// BENCH PRESS — 8s
+DRAW.press = function(ctx, t, W, H){
+  var top=H*0.28, bot=H*0.58;
+  var barY, phase;
+  if(t<0.12){       barY=top; phase="Posición inicial — brazos extendidos"; }
+  else if(t<0.48){  barY=lerp(top,bot,ease(phaseT(t,0.12,0.48))); phase="↓ Excéntrica 3s — barra al esternón"; }
+  else if(t<0.60){  barY=bot; phase="Pausa en el pecho — sin rebotar"; }
+  else if(t<0.87){  barY=lerp(bot,top,ease(phaseT(t,0.60,0.87))); phase="↑ Concéntrica — empuja con el pecho"; }
+  else {            barY=top; phase="Extensión completa — bloquea codos"; }
+  var isConc = t>=0.60 && t<0.87;
 
-  // Banco
-  '<rect x="14" y="84" width="90" height="10" rx="5" fill="#E5E5EA" stroke="' + C.light + '" stroke-width="1.5"/>' +
-  '<line x1="24" y1="94" x2="20" y2="118" ' + SL + '/>' +
-  '<line x1="100" y1="94" x2="104" y2="118" ' + SL + '/>' +
-  // Suelo
-  '<line x1="8" y1="128" x2="112" y2="128" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Piernas (estáticas, colgando o en suelo)
-  '<line x1="62" y1="84" x2="60" y2="110" ' + SB + '/>' +
-  '<line x1="60" y1="110" x2="48" y2="128" ' + SB + '/>' +
-  '<line x1="60" y1="110" x2="72" y2="128" ' + SB + '/>' +
-  // Cabeza
-  '<circle cx="104" cy="74" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  // Torso (horizontal acostado)
-  '<line x1="104" y1="84" x2="30" y2="84" ' + SB + '/>' +
-  // Zona pecho (músculo activo)
-  '<ellipse cx="62" cy="78" rx="20" ry="8" fill="' + C.muscle + '" opacity="0"/>' +
-  // Brazo: hombro→codo→muñeca (animado)
-  '<g class="bp-arm">' +
-  '<line x1="33" y1="78" x2="26" y2="66" ' + SB + '/>' +
-  '<line x1="26" y1="66" x2="24" y2="58" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Grupo barra (animado: sube)
-  '<g class="bp-bar">' +
-  '<rect x="6" y="52" width="8" height="16" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="106" y="52" width="8" height="16" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="14" y="56" width="92" height="8" rx="3" fill="' + C.accent + '"/>' +
-  '</g>'
-);
+  drawBench(ctx, W*0.06, H*0.60, W*0.88, H*0.07);
+  drawLimb(ctx, W*0.14, H*0.67, W*0.14, H*0.88, 7, "#A0AEC0");
+  drawLimb(ctx, W*0.86, H*0.67, W*0.86, H*0.88, 7, "#A0AEC0");
+  drawFloor(ctx, W, H*0.88);
 
-// ════════════════════════════════════════════════════════════
-// SQUAT — Vista lateral, barra en trapecios
-// ════════════════════════════════════════════════════════════
-ANIMS.squat = S(
-  '.sq-up{animation:sq-down 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes sq-down{0%,100%{transform:translateY(0)}50%{transform:translateY(18px)}}' +
-  '.sq-shin{animation:sq-shin-mv 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:48px 98px;}' +
-  '@keyframes sq-shin-mv{0%,100%{transform:rotate(0deg)}50%{transform:rotate(10deg)}}',
+  // Person lying
+  var headX=W*0.88, headY=H*0.52;
+  drawHead(ctx, headX, headY, 12);
+  var shX=W*0.78, shY=H*0.595;
+  drawLimb(ctx, headX-10, headY+4, shX, shY, 10);
+  drawLimb(ctx, shX, shY, W*0.28, shY, 16);
+  drawLimb(ctx, W*0.28, shY, W*0.24, H*0.76, 14);
+  drawLimb(ctx, W*0.24, H*0.76, W*0.22, H*0.88, 11);
+  drawLimb(ctx, W*0.12, H*0.88, W*0.34, H*0.88, 10);
 
-  // Suelo
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Pies (estáticos en el suelo)
-  '<line x1="28" y1="132" x2="54" y2="132" ' + SB + '/>' +
-  // Espinillas (animadas: la rodilla se mueve hacia adelante)
-  '<g class="sq-shin">' +
-  '<line x1="48" y1="98" x2="36" y2="132" ' + SB + '/>' +
-  '</g>' +
-  // Parte superior (baja con la sentadilla)
-  '<g class="sq-up">' +
-  // Cabeza
-  '<circle cx="68" cy="10" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  // Barra en trapecios
-  '<rect x="12" y="21" width="10" height="18" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="98" y="21" width="10" height="18" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="22" y="26" width="76" height="8" rx="3" fill="' + C.accent + '"/>' +
-  // Cuello
-  '<line x1="68" y1="20" x2="68" y2="26" stroke="' + C.body + '" stroke-width="3" stroke-linecap="round"/>' +
-  // Torso con inclinación
-  '<line x1="68" y1="26" x2="58" y2="62" ' + SB + '/>' +
-  // Brazos sujetando barra
-  '<line x1="50" y1="26" x2="58" y2="36" stroke="' + C.body + '" stroke-width="2.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="86" y1="26" x2="78" y2="36" stroke="' + C.body + '" stroke-width="2.5" stroke-linecap="round" fill="none"/>' +
-  // Cadera→rodilla (muslo)
-  '<line x1="58" y1="62" x2="48" y2="98" ' + SB + '/>' +
-  '</g>'
-);
+  // Pec highlight
+  drawMuscle(ctx, W*0.58, H*0.575, 26, 12, isConc?0.28:0.10);
 
-// ════════════════════════════════════════════════════════════
-// DEADLIFT — Vista lateral, barra al suelo
-// ════════════════════════════════════════════════════════════
-ANIMS.deadlift = S(
-  '.dl-bar{animation:dl-bar-up 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes dl-bar-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-22px)}}' +
-  '.dl-torso{animation:dl-torso-mv 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:55px 76px;}' +
-  '@keyframes dl-torso-mv{0%,100%{transform:rotate(35deg)}50%{transform:rotate(0deg)}}',
+  // Arm
+  var ap=(barY-top)/(bot-top);
+  var elbX=shX-16, elbY=lerp(top+18, shY-2, ap);
+  var handX=shX-26, handY=barY+4;
+  drawLimb(ctx, shX, shY, elbX, elbY, 13);
+  drawLimb(ctx, elbX, elbY, handX, handY, 10);
+  drawJoint(ctx, elbX, elbY, 6); drawJoint(ctx, shX, shY, 7);
+  drawBarbell(ctx, W*0.5, barY, W*0.72);
+  drawPhase(ctx, W, H, phase, isConc);
+};
 
-  // Suelo
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Piernas/caderas (estáticas — levemente flexionadas)
-  '<line x1="55" y1="76" x2="48" y2="112" ' + SB + '/>' +  // muslo
-  '<line x1="48" y1="112" x2="44" y2="132" ' + SB + '/>' + // espinilla
-  '<line x1="30" y1="132" x2="58" y2="132" ' + SB + '/>' + // pie
-  // Torso (animado: pasa de inclinado a erguido)
-  '<g class="dl-torso">' +
-  '<circle cx="55" cy="40" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +  // cabeza
-  '<line x1="55" y1="50" x2="55" y2="76" ' + SB + '/>' +  // torso
-  // Brazo (tomando barra)
-  '<line x1="55" y1="58" x2="42" y2="74" ' + SB + '/>' +
-  '</g>' +
-  // Barra (animada: sube desde el suelo a la cadera)
-  '<g class="dl-bar">' +
-  '<rect x="8" y="122" width="12" height="16" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="100" y="122" width="12" height="16" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="20" y="126" width="80" height="8" rx="3" fill="' + C.accent + '"/>' +
-  '</g>'
-);
+// SQUAT — 9s
+DRAW.squat = function(ctx, t, W, H){
+  var stand=H*0.40, deep=H*0.68;
+  var hipY, phase;
+  if(t<0.10){       hipY=stand; phase="Posición inicial — core activado"; }
+  else if(t<0.45){  hipY=lerp(stand,deep,ease(phaseT(t,0.10,0.45))); phase="↓ Descenso 3s — pecho erguido"; }
+  else if(t<0.56){  hipY=deep; phase="Posición inferior — talones en suelo"; }
+  else if(t<0.88){  hipY=lerp(deep,stand,ease(phaseT(t,0.56,0.88))); phase="↑ Ascenso — empuja el suelo"; }
+  else {            hipY=stand; phase="Posición inicial"; }
+  var isAsc = t>=0.56 && t<0.88;
 
-// ════════════════════════════════════════════════════════════
-// CURL — Vista lateral, antebrazo gira alrededor del codo
-// ════════════════════════════════════════════════════════════
-ANIMS.curl = S(
-  '.cu-fa{animation:cu-curl 1.6s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:62px 74px;}' +
-  '@keyframes cu-curl{0%,100%{transform:rotate(10deg)}50%{transform:rotate(-75deg)}}',
+  var floorY=H*0.88;
+  drawFloor(ctx, W, floorY);
 
-  // Figura parado (estática)
-  '<circle cx="62" cy="10" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="62" y1="20" x2="62" y2="44" ' + SB + '/>' +   // cuello+torso arriba
-  '<line x1="62" y1="44" x2="50" y2="80" ' + SB + '/>' +   // torso abajo
-  '<line x1="50" y1="80" x2="38" y2="110" ' + SB + '/>' +  // muslo izq
-  '<line x1="38" y1="110" x2="34" y2="132" ' + SB + '/>' + // espinilla izq
-  '<line x1="50" y1="80" x2="62" y2="110" ' + SB + '/>' +  // muslo der
-  '<line x1="62" y1="110" x2="66" y2="132" ' + SB + '/>' + // espinilla der
-  '<line x1="20" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Brazo superior (estático)
-  '<line x1="62" y1="34" x2="62" y2="74" ' + SB + '/>' +
-  // Antebrazo + mancuerna (rota alrededor del codo)
-  '<g class="cu-fa">' +
-  '<line x1="62" y1="74" x2="62" y2="108" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<rect x="52" y="106" width="20" height="8" rx="4" fill="' + C.accent + '"/>' +
-  '<rect x="46" y="107" width="8" height="6" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="66" y="107" width="8" height="6" rx="3" fill="' + C.dark + '"/>' +
-  '</g>'
-);
+  var barY=hipY-H*0.30, bodyX=W*0.5;
+  var lean=lerp(0,10,(hipY-stand)/(deep-stand));
 
-// ════════════════════════════════════════════════════════════
-// ROW (remo inclinado) — Vista lateral, tirando la barra hacia el abdomen
-// ════════════════════════════════════════════════════════════
-ANIMS.row = S(
-  '.ro-arm{animation:ro-pull 1.7s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes ro-pull{0%,100%{transform:translateX(14px)}50%{transform:translateX(0px)}}',
+  drawBarbell(ctx, bodyX, barY, W*0.80);
+  drawHead(ctx, bodyX, barY-14, 12);
+  drawLimb(ctx, bodyX, barY+6, bodyX+lean, hipY, 17);
+  drawLimb(ctx, bodyX-W*0.22, barY, bodyX-W*0.10, barY+10, 10);
+  drawLimb(ctx, bodyX+W*0.22, barY, bodyX+W*0.10, barY+10, 10);
 
-  // Suelo
-  '<line x1="8" y1="130" x2="112" y2="130" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Cuerpo inclinado ~45° (estático)
-  '<circle cx="92" cy="30" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="92" y1="40" x2="52" y2="76" ' + SB + '/>' +  // torso inclinado
-  '<line x1="52" y1="76" x2="44" y2="110" ' + SB + '/>' + // muslo
-  '<line x1="44" y1="110" x2="46" y2="130" ' + SB + '/>' + // espinilla
-  '<line x1="52" y1="76" x2="62" y2="108" ' + SB + '/>' + // otro muslo
-  '<line x1="62" y1="108" x2="64" y2="130" ' + SB + '/>' +
-  '<line x1="28" y1="130" x2="80" y2="130" stroke="' + C.body + '" stroke-width="3" stroke-linecap="round"/>' + // pies
-  // Zona dorsal (músculo activo)
-  '<ellipse cx="72" cy="56" rx="18" ry="14" fill="' + C.muscle + '"/>' +
-  // Brazo + barra (animado: tira hacia el abdomen)
-  '<g class="ro-arm">' +
-  '<line x1="52" y1="56" x2="22" y2="72" ' + SB + '/>' +  // brazo extendido
-  '<rect x="6" y="64" width="10" height="18" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="16" y="68" width="22" height="8" rx="2" fill="' + C.accent + '"/>' +
-  '</g>'
-);
+  var kneeX=W*0.5+lean*0.5, kneeY=lerp(hipY, floorY, 0.56);
+  var sfwd=lerp(0,10,(hipY-stand)/(deep-stand));
+  drawLimb(ctx, bodyX+lean, hipY, kneeX, kneeY, 16);
+  drawJoint(ctx, kneeX, kneeY, 7);
+  drawLimb(ctx, kneeX, kneeY, kneeX+sfwd, floorY, 13);
+  drawLimb(ctx, kneeX+sfwd-12, floorY, kneeX+sfwd+22, floorY, 10);
 
-// ════════════════════════════════════════════════════════════
-// OVERHEAD PRESS — Vista lateral, barra desde clavícula a overhead
-// ════════════════════════════════════════════════════════════
-ANIMS.ohp = S(
-  '.ohp-bar{animation:ohp-up 1.9s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes ohp-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-28px)}}' +
-  '.ohp-arm{animation:ohp-arm 1.9s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:60px 50px;}' +
-  '@keyframes ohp-arm{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-35deg)}}',
+  drawMuscle(ctx, bodyX, lerp(hipY,kneeY,0.4), 22, 20, isAsc?0.24:0.10);
+  drawPhase(ctx, W, H, phase, isAsc);
+};
 
-  // Suelo
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Cuerpo (estático)
-  '<circle cx="60" cy="12" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="60" y1="22" x2="60" y2="72" ' + SB + '/>' +
-  '<line x1="60" y1="72" x2="48" y2="106" ' + SB + '/>' +
-  '<line x1="60" y1="72" x2="72" y2="106" ' + SB + '/>' +
-  '<line x1="48" y1="106" x2="44" y2="132" ' + SB + '/>' +
-  '<line x1="72" y1="106" x2="76" y2="132" ' + SB + '/>' +
-  '<line x1="28" y1="132" x2="60" y2="132" ' + SB + '/>' +
-  // Brazo (animado: extiende overhead)
-  '<g class="ohp-arm">' +
-  '<line x1="60" y1="38" x2="60" y2="50" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="60" y1="50" x2="42" y2="60" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Barra (animada: sube overhead)
-  '<g class="ohp-bar">' +
-  '<rect x="10" y="50" width="10" height="18" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="100" y="50" width="10" height="18" rx="3" fill="' + C.dark + '"/>' +
-  '<rect x="20" y="54" width="80" height="9" rx="3" fill="' + C.accent + '"/>' +
-  '</g>'
-);
+// DEADLIFT — 9s
+DRAW.deadlift = function(ctx, t, W, H){
+  var floorY=H*0.87, barFloor=H*0.83;
+  var hipY, barY, phase;
+  if(t<0.10){       hipY=H*0.62; barY=barFloor; phase="Setup — espalda plana, tensión"; }
+  else if(t<0.18){  hipY=H*0.62; barY=barFloor; phase="Sacar holgura... respirar profundo"; }
+  else if(t<0.52){  var p=ease(phaseT(t,0.18,0.52)); hipY=lerp(H*0.62,H*0.36,p); barY=lerp(barFloor,H*0.60,p); phase="↑ Tirón — hombros y cadera juntos"; }
+  else if(t<0.64){  hipY=H*0.36; barY=H*0.60; phase="Posición erguida — bloquea las caderas"; }
+  else if(t<0.88){  var p=ease(phaseT(t,0.64,0.88)); hipY=lerp(H*0.36,H*0.62,p); barY=lerp(H*0.60,barFloor,p); phase="↓ Bajar controlado — pegado a las piernas"; }
+  else {            hipY=H*0.62; barY=barFloor; phase="Posición inicial"; }
+  var isPull = t>=0.18 && t<0.52;
 
-// ════════════════════════════════════════════════════════════
-// LATERAL RAISE / HOMBROS — Vista frontal, brazos suben
-// ════════════════════════════════════════════════════════════
-ANIMS.shoulder = S(
-  '.lr-arm-l{animation:lr-up 1.8s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:38px 46px;}' +
-  '@keyframes lr-up{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-78deg)}}' +
-  '.lr-arm-r{animation:lr-up 1.8s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:82px 46px;}' +
-  '.lr-arm-r{animation:lr-up-r 1.8s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:82px 46px;}' +
-  '@keyframes lr-up-r{0%,100%{transform:rotate(0deg)}50%{transform:rotate(78deg)}}',
+  drawFloor(ctx, W, floorY);
+  drawBarbell(ctx, W*0.5, barY, W*0.76);
+  drawLimb(ctx, W*0.30, floorY, W*0.54, floorY, 10);
 
-  // Suelo
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Cuerpo (estático)
-  '<circle cx="60" cy="12" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="60" y1="22" x2="60" y2="68" ' + SB + '/>' +   // torso
-  '<line x1="60" y1="68" x2="46" y2="104" ' + SB + '/>' +  // pierna izq
-  '<line x1="60" y1="68" x2="74" y2="104" ' + SB + '/>' +  // pierna der
-  '<line x1="46" y1="104" x2="42" y2="132" ' + SB + '/>' +
-  '<line x1="74" y1="104" x2="78" y2="132" ' + SB + '/>' +
-  '<line x1="24" y1="132" x2="60" y2="132" ' + SB + '/>' +
-  '<line x1="60" y1="132" x2="96" y2="132" ' + SB + '/>' +
-  // Deltoides highlight
-  '<circle cx="38" cy="36" r="10" fill="' + C.muscle + '"/>' +
-  '<circle cx="82" cy="36" r="10" fill="' + C.muscle + '"/>' +
-  // Brazo izquierdo (rota desde hombro)
-  '<g class="lr-arm-l">' +
-  '<line x1="38" y1="46" x2="14" y2="52" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<circle cx="10" cy="52" r="6" fill="' + C.accent + '"/>' +
-  '</g>' +
-  // Brazo derecho
-  '<g class="lr-arm-r">' +
-  '<line x1="82" y1="46" x2="106" y2="52" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<circle cx="110" cy="52" r="6" fill="' + C.accent + '"/>' +
-  '</g>'
-);
+  var ang=(hipY-H*0.36)/(H*0.62-H*0.36);
+  var kneeY=lerp(floorY-20, floorY-30, ang);
+  var kneeX=W*0.44;
+  drawLimb(ctx, kneeX, floorY, kneeX-lerp(0,5,ang), kneeY, 13);
+  drawJoint(ctx, kneeX, hipY, 8);
+  drawLimb(ctx, kneeX, hipY, kneeX, kneeY, 16);
 
-// ════════════════════════════════════════════════════════════
-// PULL / JALÓN / DOMINADAS — Vista frontal, brazos bajan
-// ════════════════════════════════════════════════════════════
-ANIMS.pull = S(
-  '.pu-body{animation:pu-pull 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes pu-pull{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}' +
-  '.pu-arm-l{animation:pu-arm 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:36px 28px;}' +
-  '@keyframes pu-arm{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(30deg)}}' +
-  '.pu-arm-r{animation:pu-arm-r 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:84px 28px;}' +
-  '@keyframes pu-arm-r{0%,100%{transform:rotate(10deg)}50%{transform:rotate(-30deg)}}',
+  var txTop=lerp(W*0.50, W*0.52+22, ang);
+  var tyTop=hipY-lerp(H*0.28,H*0.16,ang);
+  drawLimb(ctx, kneeX, hipY, txTop, tyTop, 18);
+  drawHead(ctx, txTop+2, tyTop-13, 12);
+  drawLimb(ctx, txTop-10, tyTop+H*0.10, W*0.5-8, barY, 11);
 
-  // Barra fija (estática arriba)
-  '<rect x="14" y="16" width="92" height="6" rx="3" fill="' + C.dark + '"/>' +
-  '<line x1="14" y1="4" x2="14" y2="18" ' + SL + '/>' +
-  '<line x1="106" y1="4" x2="106" y2="18" ' + SL + '/>' +
-  // Brazo izquierdo (rota desde barra)
-  '<g class="pu-arm-l">' +
-  '<line x1="36" y1="22" x2="36" y2="50" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Brazo derecho
-  '<g class="pu-arm-r">' +
-  '<line x1="84" y1="22" x2="84" y2="50" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Cuerpo (sube con el jalón)
-  '<g class="pu-body">' +
-  '<circle cx="60" cy="58" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="60" y1="68" x2="60" y2="98" ' + SB + '/>' +
-  // Dorsales highlight
-  '<ellipse cx="60" cy="82" rx="22" ry="12" fill="' + C.muscle + '"/>' +
-  '<line x1="60" y1="98" x2="46" y2="126" ' + SB + '/>' +
-  '<line x1="60" y1="98" x2="74" y2="126" ' + SB + '/>' +
-  '</g>'
-);
+  drawMuscle(ctx, txTop-4, lerp(hipY,tyTop,0.4), 16, 22, isPull?0.24:0.08);
+  drawPhase(ctx, W, H, phase, isPull);
+};
 
-// ════════════════════════════════════════════════════════════
-// CORE / CRUNCH — Vista lateral, torso se dobla hacia las rodillas
-// ════════════════════════════════════════════════════════════
-ANIMS.core = S(
-  '.co-up{animation:co-crunch 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:55px 90px;}' +
-  '@keyframes co-crunch{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-44deg)}}',
+// CURL — 7s
+DRAW.curl = function(ctx, t, W, H){
+  var fa, phase;
+  if(t<0.10){      fa=0; phase="Posición inicial — codos fijos"; }
+  else if(t<0.48){ fa=ease(phaseT(t,0.10,0.48)); phase="↑ Concéntrica 2.5s — supina la muñeca"; }
+  else if(t<0.60){ fa=1; phase="Contracción máxima del bíceps"; }
+  else if(t<0.92){ fa=1-ease(phaseT(t,0.60,0.92)); phase="↓ Excéntrica 2s — no dejes caer"; }
+  else {           fa=0; phase="Posición inicial"; }
 
-  // Suelo
-  '<line x1="8" y1="128" x2="112" y2="128" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Pelvis y piernas (estáticas, acostado con rodillas dobladas)
-  '<rect x="40" y="106" width="36" height="12" rx="6" fill="' + C.light + '" opacity="0.5"/>' + // pelvis
-  '<line x1="52" y1="112" x2="38" y2="96" ' + SB + '/>' +  // muslo izq
-  '<line x1="64" y1="112" x2="78" y2="96" ' + SB + '/>' +  // muslo der
-  '<line x1="38" y1="96" x2="40" y2="126" ' + SB + '/>' +  // espinilla izq
-  '<line x1="78" y1="96" x2="80" y2="126" ' + SB + '/>' +  // espinilla der
-  // Abdominal highlight
-  '<rect x="36" y="82" width="42" height="20" rx="8" fill="' + C.muscle + '"/>' +
-  // Torso superior + cabeza (animado: se dobla hacia arriba en crunch)
-  '<g class="co-up">' +
-  '<line x1="55" y1="90" x2="55" y2="62" ' + SB + '/>' +   // torso
-  '<circle cx="55" cy="52" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' + // cabeza
-  '<line x1="55" y1="76" x2="44" y2="68" ' + SB + '/>' +   // brazo cruzado izq
-  '<line x1="55" y1="76" x2="66" y2="68" ' + SB + '/>' +   // brazo cruzado der
-  '</g>'
-);
+  var floorY=H*0.88;
+  drawFloor(ctx, W, floorY);
+  var bX=W*0.5;
+  drawHead(ctx, bX, H*0.10, 12);
+  drawLimb(ctx, bX, H*0.22, bX, H*0.54, 16);
+  drawLimb(ctx, bX, H*0.54, bX-8, H*0.72, 15);
+  drawLimb(ctx, bX-8, H*0.72, bX-10, floorY, 12);
+  drawLimb(ctx, bX-22, floorY, bX+8, floorY, 10);
 
-// ════════════════════════════════════════════════════════════
-// CARDIO / RUNNING — Vista lateral, piernas alternas
-// ════════════════════════════════════════════════════════════
-ANIMS.cardio = S(
-  '.ca-leg-f{animation:ca-legf 0.65s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:56px 72px;}' +
-  '@keyframes ca-legf{0%,100%{transform:rotate(28deg)}50%{transform:rotate(-24deg)}}' +
-  '.ca-leg-b{animation:ca-legb 0.65s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:56px 72px;}' +
-  '@keyframes ca-legb{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(28deg)}}' +
-  '.ca-arm-f{animation:ca-armf 0.65s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:56px 42px;}' +
-  '@keyframes ca-armf{0%,100%{transform:rotate(-28deg)}50%{transform:rotate(22deg)}}' +
-  '.ca-arm-b{animation:ca-armb 0.65s cubic-bezier(0.45,0.05,0.55,0.95) infinite;transform-origin:56px 42px;}' +
-  '@keyframes ca-armb{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-28deg)}}',
+  var shY=H*0.33, elbX=bX, elbY=H*0.54;
+  var ang=lerp(Math.PI*0.52, Math.PI*0.03, fa);
+  var fLen=52;
+  var handX=elbX+fLen*Math.sin(ang), handY=elbY+fLen*Math.cos(ang);
 
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Cabeza y torso (estáticos, ligeramente inclinados)
-  '<circle cx="60" cy="12" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="60" y1="22" x2="56" y2="44" ' + SB + '/>' +
-  '<line x1="56" y1="44" x2="56" y2="72" ' + SB + '/>' +
-  // Brazo delantero (doblado ~90°, alternante)
-  '<g class="ca-arm-f">' +
-  '<line x1="56" y1="42" x2="40" y2="58" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="40" y1="58" x2="28" y2="50" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Brazo trasero
-  '<g class="ca-arm-b">' +
-  '<line x1="56" y1="42" x2="72" y2="58" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="72" y1="58" x2="84" y2="50" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Pierna delantera (rodilla levantada)
-  '<g class="ca-leg-f">' +
-  '<line x1="56" y1="72" x2="42" y2="98" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="42" y1="98" x2="30" y2="120" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>' +
-  // Pierna trasera (extendida atrás)
-  '<g class="ca-leg-b">' +
-  '<line x1="56" y1="72" x2="68" y2="98" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '<line x1="68" y1="98" x2="80" y2="122" stroke="' + C.body + '" stroke-width="3.5" stroke-linecap="round" fill="none"/>' +
-  '</g>'
-);
+  drawLimb(ctx, bX+4, shY, elbX, elbY, 13);
+  drawJoint(ctx, elbX, elbY, 7);
+  drawLimb(ctx, elbX, elbY, handX, handY, 11);
+  drawDumbbell(ctx, handX, handY, -ang+Math.PI*0.5);
 
-// ════════════════════════════════════════════════════════════
-// LUNGE — Vista lateral, zancada frontal
-// ════════════════════════════════════════════════════════════
-ANIMS.lunge = S(
-  '.lu-body{animation:lu-down 2s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes lu-down{0%,100%{transform:translateY(0)}50%{transform:translateY(16px)}}',
+  drawMuscle(ctx, lerp(bX,elbX,0.5), lerp(shY,elbY,0.5), 14, 18, fa>0.5?0.26:0.08);
+  drawPhase(ctx, W, H, phase, fa>0.5);
+};
 
-  '<line x1="8" y1="132" x2="112" y2="132" stroke="' + C.floor + '" stroke-width="2"/>' +
-  // Pierna trasera (estática)
-  '<line x1="60" y1="80" x2="80" y2="110" ' + SB + '/>' +
-  '<line x1="80" y1="110" x2="82" y2="132" ' + SB + '/>' +
-  // Cuerpo completo baja con la zancada
-  '<g class="lu-body">' +
-  '<circle cx="50" cy="12" r="9" fill="none" stroke="' + C.body + '" stroke-width="3"/>' +
-  '<line x1="50" y1="22" x2="52" y2="60" ' + SB + '/>' +
-  '<line x1="52" y1="34" x2="40" y2="50" stroke="' + C.body + '" stroke-width="2.5" stroke-linecap="round" fill="none"/>' + // brazo
-  '<line x1="52" y1="34" x2="64" y2="50" stroke="' + C.body + '" stroke-width="2.5" stroke-linecap="round" fill="none"/>' +
-  // Pierna delantera (muslo va adelante)
-  '<line x1="52" y1="60" x2="34" y2="94" ' + SB + '/>' +  // muslo
-  '<line x1="34" y1="94" x2="32" y2="132" ' + SB + '/>' +  // espinilla
-  '<line x1="14" y1="132" x2="48" y2="132" ' + SB + '/>' + // pie
-  // Muslo trasero (desde cadera)
-  '<line x1="52" y1="60" x2="62" y2="80" ' + SB + '/>' +
-  // Glúteos/cuádriceps highlight
-  '<ellipse cx="48" cy="76" rx="16" ry="14" fill="' + C.muscle + '"/>' +
-  '</g>'
-);
+// ROW — 8s
+DRAW.row = function(ctx, t, W, H){
+  var ext, phase;
+  if(t<0.12){      ext=0; phase="Brazos extendidos — espalda plana"; }
+  else if(t<0.50){ ext=ease(phaseT(t,0.12,0.50)); phase="↑ Tirón 2.5s — codo a la cadera"; }
+  else if(t<0.62){ ext=1; phase="Omóplato retraído — 1 segundo aquí"; }
+  else if(t<0.92){ ext=1-ease(phaseT(t,0.62,0.92)); phase="↓ Extensión controlada"; }
+  else {           ext=0; phase="Posición inicial"; }
 
-// ════════════════════════════════════════════════════════════
-// DEFAULT — Mancuerna sube y baja
-// ════════════════════════════════════════════════════════════
-ANIMS.default = S(
-  '.df-db{animation:df-up 1.6s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes df-up{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}' +
-  '.df-sh{animation:df-shadow 1.6s cubic-bezier(0.45,0.05,0.55,0.95) infinite;}' +
-  '@keyframes df-shadow{0%,100%{transform:scaleX(1);opacity:0.3}50%{transform:scaleX(1.6);opacity:0.12}}',
+  var floorY=H*0.88;
+  drawFloor(ctx, W, floorY);
 
-  // Sombra (se achica al subir)
-  '<ellipse class="df-sh" cx="60" cy="118" rx="22" ry="5" fill="#9CA3AF"/>' +
-  // Mancuerna (sube y baja)
-  '<g class="df-db">' +
-  '<rect x="36" y="58" width="48" height="18" rx="7" fill="' + C.accent + '"/>' +
-  '<rect x="22" y="50" width="18" height="34" rx="7" fill="' + C.dark + '"/>' +
-  '<rect x="80" y="50" width="18" height="34" rx="7" fill="' + C.dark + '"/>' +
-  '<rect x="36" y="60" width="48" height="4" rx="2" fill="rgba(255,255,255,0.25)"/>' + // brillo
-  '</g>' +
-  // Flecha dirección
-  '<line x1="60" y1="16" x2="60" y2="36" stroke="' + C.accent + '" stroke-width="2.5" stroke-linecap="round"/>' +
-  '<polyline points="52,24 60,14 68,24" fill="none" stroke="' + C.accent + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
-);
+  var hX=W*0.80, hY=H*0.18;
+  var hipX=W*0.48, hipY=H*0.52;
+  var kneeX=W*0.43, kneeY=H*0.72;
+  drawHead(ctx, hX, hY, 12);
+  drawLimb(ctx, hX, hY+12, hipX, hipY, 16);
+  drawLimb(ctx, hipX, hipY, kneeX, kneeY, 15);
+  drawLimb(ctx, kneeX, kneeY, W*0.38, floorY, 12);
+  drawLimb(ctx, W*0.26, floorY, W*0.50, floorY, 10);
+  drawJoint(ctx, kneeX, kneeY, 7); drawJoint(ctx, hipX, hipY, 8);
 
-// ── LOOKUP ─────────────────────────────────────────────────
-function norm(s){
-  return (s||'').toLowerCase()
-    .replace(/[áà]/g,'a').replace(/[éè]/g,'e').replace(/[íì]/g,'i')
-    .replace(/[óò]/g,'o').replace(/[úù]/g,'u').replace(/ñ/g,'n');
+  var shX=lerp(hX,hipX,0.80), shY=lerp(hY+12,hipY,0.80);
+  var elbX=lerp(W*0.14,W*0.30,ext), elbY=lerp(H*0.52,H*0.42,ext);
+  var handX=lerp(W*0.08,W*0.26,ext), handY=lerp(H*0.55,H*0.46,ext);
+
+  drawLimb(ctx, shX, shY, elbX, elbY, 13);
+  drawLimb(ctx, elbX, elbY, handX, handY, 11);
+  drawJoint(ctx, elbX, elbY, 6);
+  drawDumbbell(ctx, handX-8, handY, -0.15);
+
+  drawMuscle(ctx, lerp(hX,hipX,0.42), lerp(hY,hipY,0.42), 20, 26, ext>0.5?0.26:0.08);
+  drawPhase(ctx, W, H, phase, ext>0.5);
+};
+
+// LATERAL RAISE — 7s
+DRAW.shoulder = function(ctx, t, W, H){
+  var ra, phase;
+  if(t<0.10){      ra=0; phase="Brazos al costado — codos levemente doblados"; }
+  else if(t<0.45){ ra=ease(phaseT(t,0.10,0.45)); phase="↑ Elevar 2s — hasta la altura del hombro"; }
+  else if(t<0.58){ ra=1; phase="Tope — ¡no subas más de los hombros!"; }
+  else if(t<0.92){ ra=1-ease(phaseT(t,0.58,0.92)); phase="↓ Bajar controlado 2s"; }
+  else {           ra=0; phase="Posición inicial"; }
+
+  var floorY=H*0.88;
+  drawFloor(ctx, W, floorY);
+  var bX=W*0.5;
+  drawHead(ctx, bX, H*0.10, 12);
+  drawLimb(ctx, bX, H*0.22, bX, H*0.54, 16);
+  drawLimb(ctx, bX, H*0.54, bX-8, H*0.72, 15);
+  drawLimb(ctx, bX, H*0.54, bX+8, H*0.72, 15);
+  drawLimb(ctx, bX-8, H*0.72, bX-10, floorY, 12);
+  drawLimb(ctx, bX+8, H*0.72, bX+10, floorY, 12);
+  drawLimb(ctx, bX-22, floorY, bX-2, floorY, 10);
+  drawLimb(ctx, bX+2, floorY, bX+22, floorY, 10);
+
+  var shY=H*0.30, armLen=48;
+  var ang=lerp(0,-Math.PI*0.44,ra);
+  var lEX=bX-12+Math.sin(ang)*armLen, lEY=shY+6-Math.cos(ang)*armLen+armLen;
+  var lHX=bX-12+Math.sin(ang)*(armLen+24), lHY=shY+6-Math.cos(ang)*(armLen+24)+armLen;
+  var rEX=bX+12-Math.sin(ang)*armLen, rHX=bX+12-Math.sin(ang)*(armLen+24);
+
+  drawLimb(ctx, bX-12, shY+6, lEX, lEY, 12);
+  drawLimb(ctx, lEX, lEY, lHX, lHY, 10);
+  drawDumbbell(ctx, lHX, lHY, ang);
+  drawLimb(ctx, bX+12, shY+6, rEX, lEY, 12);
+  drawLimb(ctx, rEX, lEY, rHX, lHY, 10);
+  drawDumbbell(ctx, rHX, lHY, -ang);
+  drawJoint(ctx, bX-12, shY+6, 6); drawJoint(ctx, bX+12, shY+6, 6);
+
+  drawMuscle(ctx, bX-30, shY+8, 14, 12, ra>0.4?0.28:0.08);
+  drawMuscle(ctx, bX+30, shY+8, 14, 12, ra>0.4?0.28:0.08);
+  drawPhase(ctx, W, H, phase, ra>0.4);
+};
+
+// JALÓN / PULL — 8s
+DRAW.pull = function(ctx, t, W, H){
+  var pu, phase;
+  if(t<0.12){      pu=0; phase="Brazos extendidos — dorsales activados"; }
+  else if(t<0.50){ pu=ease(phaseT(t,0.12,0.50)); phase="↓ Jalar al pecho 2.5s — codos al costado"; }
+  else if(t<0.62){ pu=1; phase="Pecho hacia la barra — omóplatos juntos"; }
+  else if(t<0.92){ pu=1-ease(phaseT(t,0.62,0.92)); phase="↑ Extensión controlada"; }
+  else {           pu=0; phase="Posición inicial"; }
+
+  drawBarbell(ctx, W*0.5, H*0.08, W*0.78);
+  drawLimb(ctx, W*0.18, 0, W*0.18, H*0.10, 5, "#A0AEC0");
+  drawLimb(ctx, W*0.82, 0, W*0.82, H*0.10, 5, "#A0AEC0");
+
+  var lift=lerp(0,14,pu);
+  var headY=H*0.42-lift, hipY=H*0.66-lift, shY=headY+26;
+  var armY=lerp(H*0.08, shY+6, pu);
+  var lAX=lerp(W*0.22,W*0.38,pu), rAX=lerp(W*0.78,W*0.62,pu);
+
+  drawHead(ctx, W*0.5, headY, 12);
+  drawLimb(ctx, W*0.5, headY+12, W*0.5, hipY, 16);
+  drawLimb(ctx, W*0.5, hipY, W*0.44, hipY+H*0.20, 15);
+  drawLimb(ctx, W*0.5, hipY, W*0.56, hipY+H*0.20, 15);
+  drawLimb(ctx, W*0.5-14, shY, lAX, armY, 12);
+  drawLimb(ctx, W*0.5+14, shY, rAX, armY, 12);
+  drawJoint(ctx, W*0.5-14, shY, 6); drawJoint(ctx, W*0.5+14, shY, 6);
+
+  drawMuscle(ctx, W*0.5, lerp(shY,hipY,0.4), 22, 20, pu>0.5?0.26:0.08);
+  drawPhase(ctx, W, H, phase, pu>0.5);
+};
+
+// PEC DECK / APERTURAS EN MÁQUINA — 8s
+DRAW.pecdeck = function(ctx, t, W, H){
+  var cl, phase;
+  if(t<0.12){      cl=0; phase="Brazos abiertos — siente el estiramiento del pecho"; }
+  else if(t<0.48){ cl=ease(phaseT(t,0.12,0.48)); phase="→ Juntar 2.5s — el pecho mueve, no los brazos"; }
+  else if(t<0.60){ cl=1; phase="Contracción máxima — exprime el pecho"; }
+  else if(t<0.92){ cl=1-ease(phaseT(t,0.60,0.92)); phase="← Abrir controlado 2s — no dejes caer"; }
+  else {           cl=0; phase="Posición abierta"; }
+
+  var bX=W*0.5, shY=H*0.36;
+  // Machine seat
+  ctx.save(); ctx.beginPath(); ctx.roundRect(bX-W*0.12,H*0.56,W*0.24,H*0.14,6);
+  ctx.fillStyle="#E2E8F0"; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(bX-W*0.08,H*0.28,W*0.16,H*0.30,6);
+  ctx.fillStyle="#EDF2F7"; ctx.fill(); ctx.restore();
+
+  drawHead(ctx, bX, H*0.16, 12);
+  drawLimb(ctx, bX, H*0.28, bX, H*0.54, 16);
+  drawLimb(ctx, bX, H*0.54, bX-8, H*0.70, 15);
+  drawLimb(ctx, bX, H*0.54, bX+8, H*0.70, 15);
+
+  var padOpen=W*0.22, padClosed=W*0.44;
+  var lPX=lerp(padOpen,padClosed,cl), rPX=lerp(W-padOpen,W-padClosed,cl);
+  var aY=shY+14;
+
+  // Pads (lime color)
+  ctx.save(); ctx.beginPath(); ctx.roundRect(lPX-10,aY-6,20,40,8);
+  ctx.fillStyle="#C8E000"; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(rPX-10,aY-6,20,40,8);
+  ctx.fillStyle="#C8E000"; ctx.fill(); ctx.restore();
+
+  drawLimb(ctx, bX-14, shY, lPX+2, aY+18, 12);
+  drawLimb(ctx, bX+14, shY, rPX-2, aY+18, 12);
+  drawJoint(ctx, bX-14, shY, 6); drawJoint(ctx, bX+14, shY, 6);
+
+  drawMuscle(ctx, bX, shY+22, 30, 18, cl>0.5?0.32:0.10);
+  drawPhase(ctx, W, H, phase, cl>0.5);
+};
+
+// PRESS MILITAR — 8s
+DRAW.ohp = function(ctx, t, W, H){
+  var floorY=H*0.88, barLow=H*0.34, barHigh=H*0.08;
+  var barY, phase;
+  if(t<0.12){       barY=barLow; phase="Barra en clavículas — core activado"; }
+  else if(t<0.48){  barY=lerp(barLow,barHigh,ease(phaseT(t,0.12,0.48))); phase="↑ Press overhead 2.5s — empuja vertical"; }
+  else if(t<0.60){  barY=barHigh; phase="Extensión — orejas entre los brazos"; }
+  else if(t<0.88){  barY=lerp(barHigh,barLow,ease(phaseT(t,0.60,0.88))); phase="↓ Bajar controlado 2s"; }
+  else {            barY=barLow; phase="Posición inicial"; }
+
+  var bX=W*0.5, shY=H*0.30;
+  drawFloor(ctx, W, floorY);
+  drawHead(ctx, bX, H*0.12, 12);
+  drawLimb(ctx, bX, H*0.24, bX, H*0.54, 16);
+  drawLimb(ctx, bX, H*0.54, bX-8, H*0.72, 15); drawLimb(ctx, bX, H*0.54, bX+8, H*0.72, 15);
+  drawLimb(ctx, bX-8, H*0.72, bX-10, floorY, 12); drawLimb(ctx, bX+8, H*0.72, bX+10, floorY, 12);
+  drawLimb(ctx, bX-22, floorY, bX+22, floorY, 10);
+
+  var ap=1-(barY-barHigh)/(barLow-barHigh);
+  var elbY=lerp(shY+12, shY-22, ap);
+  drawLimb(ctx, bX-14, shY, bX-24, elbY, 12);
+  drawLimb(ctx, bX+14, shY, bX+24, elbY, 12);
+  drawLimb(ctx, bX-24, elbY, bX-22, barY+4, 10);
+  drawLimb(ctx, bX+24, elbY, bX+22, barY+4, 10);
+  drawJoint(ctx, bX-24, elbY, 5); drawJoint(ctx, bX+24, elbY, 5);
+
+  drawBarbell(ctx, bX, barY, W*0.72);
+  drawMuscle(ctx, bX, shY+2, 30, 14, ap>0.5?0.22:0.08);
+  drawPhase(ctx, W, H, phase, ap>0.5);
+};
+
+// CORE / CRUNCH — 7s
+DRAW.core = function(ctx, t, W, H){
+  var cr, phase;
+  if(t<0.10){      cr=0; phase="Lumbar pegada al suelo — manos en orejas"; }
+  else if(t<0.42){ cr=ease(phaseT(t,0.10,0.42)); phase="↑ Exhala y sube 2s — abdomen aprieta"; }
+  else if(t<0.55){ cr=1; phase="Contracción máxima — mantén 1s"; }
+  else if(t<0.88){ cr=1-ease(phaseT(t,0.55,0.88)); phase="↓ Bajar lento 2s — lumbar siempre pegada"; }
+  else {           cr=0; phase="Posición inicial"; }
+
+  var floorY=H*0.78;
+  drawFloor(ctx, W, floorY);
+  var hipX=W*0.5, hipY=floorY-12;
+  drawLimb(ctx, hipX-26, floorY, hipX+26, floorY, 14); // pelvis
+  var kneeX=W*0.5, kneeY=H*0.54;
+  drawLimb(ctx, hipX, floorY-8, kneeX, kneeY, 14);
+  drawLimb(ctx, kneeX, kneeY, W*0.5, floorY-4, 12);
+  drawLimb(ctx, W*0.5-14, floorY, W*0.5+14, floorY, 9);
+
+  var cAng=lerp(Math.PI*0.46, Math.PI*0.06, cr);
+  var tLen=H*0.28;
+  var tTX=hipX-Math.sin(cAng)*tLen, tTY=hipY-Math.cos(cAng)*tLen;
+  drawLimb(ctx, hipX, hipY, tTX, tTY, 16);
+  drawHead(ctx, tTX, tTY-14, 12);
+  drawLimb(ctx, tTX-4, tTY-2, tTX-14, tTY+8, 10);
+  drawLimb(ctx, tTX+4, tTY-2, tTX+14, tTY+8, 10);
+
+  drawMuscle(ctx, lerp(hipX,tTX,0.4), lerp(hipY,tTY,0.4), 20, 16, cr>0.4?0.32:0.08);
+  drawPhase(ctx, W, H, phase, cr>0.4);
+};
+
+// CARDIO — 1.4s cycle
+DRAW.cardio = function(ctx, t, W, H){
+  var floorY=H*0.86;
+  drawFloor(ctx, W, floorY);
+  var bX=W*0.5;
+  var lPhase=Math.sin(t*Math.PI*2)*0.38;
+
+  drawHead(ctx, bX-4, H*0.11, 12);
+  drawLimb(ctx, bX-4, H*0.23, bX, H*0.50, 15);
+
+  var tLen=H*0.20, sLen=H*0.18;
+  var flA=Math.PI*0.45+lPhase;
+  var flKX=bX+tLen*Math.sin(flA)*0.7, flKY=H*0.50+tLen*Math.cos(flA)*0.7;
+  var flSA=flA+0.3;
+  var flFX=flKX+sLen*Math.sin(flSA)*0.7, flFY=Math.min(flKY+sLen*Math.cos(flSA)*0.7,floorY);
+
+  drawLimb(ctx, bX, H*0.50, flKX, flKY, 14);
+  drawLimb(ctx, flKX, flKY, flFX, flFY, 11);
+  drawJoint(ctx, flKX, flKY, 6);
+
+  var blA=Math.PI*0.45-lPhase;
+  var blKX=bX+tLen*Math.sin(-blA+Math.PI*0.2)*0.7, blKY=H*0.50+tLen*Math.cos(blA)*0.7;
+  drawLimb(ctx, bX, H*0.50, blKX, blKY, 14, "#5A8000");
+  drawLimb(ctx, blKX, blKY, blKX-8, floorY, 11, "#5A8000");
+
+  var aLen=36, aS=-lPhase*0.6;
+  drawLimb(ctx, bX-14, H*0.30, bX-14+aLen*Math.sin(aS+0.4), H*0.34+aLen*Math.cos(aS+0.4), 10);
+  drawLimb(ctx, bX+14, H*0.30, bX+14+aLen*Math.sin(-aS-0.4), H*0.34+aLen*Math.cos(-aS-0.4), 10, "#5A8000");
+
+  drawPhase(ctx, W, H, "Cardio — frecuencia en zona aeróbica", false);
+};
+
+// LUNGE — 8s
+DRAW.lunge = function(ctx, t, W, H){
+  var ld, phase;
+  if(t<0.10){      ld=0; phase="Posición inicial"; }
+  else if(t<0.45){ ld=ease(phaseT(t,0.10,0.45)); phase="↓ Descender 2.5s — torso erguido"; }
+  else if(t<0.58){ ld=1; phase="Rodilla trasera cerca del suelo"; }
+  else if(t<0.90){ ld=1-ease(phaseT(t,0.58,0.90)); phase="↑ Empujar con el talón delantero (2s)"; }
+  else {           ld=0; phase="Posición inicial"; }
+
+  var floorY=H*0.88;
+  drawFloor(ctx, W, floorY);
+  var drop=lerp(0,H*0.14,ld), bX=W*0.46;
+
+  drawHead(ctx, bX, H*0.14+drop, 12);
+  drawLimb(ctx, bX, H*0.26+drop, bX, H*0.50+drop, 16);
+
+  // Front leg
+  var fKX=W*0.34, fKY=H*0.50+drop+H*0.10;
+  var fFX=W*0.30;
+  drawLimb(ctx, bX, H*0.50+drop, fKX, fKY, 15);
+  drawLimb(ctx, fKX, fKY, fFX, floorY, 12);
+  drawLimb(ctx, fFX-10, floorY, fFX+22, floorY, 10);
+  drawJoint(ctx, fKX, fKY, 7);
+
+  // Rear leg
+  var rKX=W*0.60, rKY=lerp(H*0.50+drop+H*0.08, floorY-18, ld);
+  var rFX=W*0.66;
+  drawLimb(ctx, bX, H*0.50+drop, rKX, rKY, 15, "#5A8000");
+  drawLimb(ctx, rKX, rKY, rFX, floorY, 12, "#5A8000");
+  drawLimb(ctx, rFX-10, floorY, rFX+14, floorY, 10, "#5A8000");
+  drawJoint(ctx, rKX, rKY, 7);
+
+  drawMuscle(ctx, lerp(bX,fKX,0.4), lerp(H*0.50+drop,fKY,0.4), 18, 22, ld>0.5?0.24:0.10);
+  drawPhase(ctx, W, H, phase, ld>0.5);
+};
+
+// DEFAULT — dumbbell float
+DRAW.default = function(ctx, t, W, H){
+  var pu=(Math.sin(t*Math.PI*2-Math.PI/2)+1)/2;
+  var dbY=lerp(H*0.35,H*0.58,pu);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(W*0.5,H*0.76,lerp(28,18,pu),5,0,0,Math.PI*2);
+  ctx.fillStyle="rgba(0,0,0,0.07)"; ctx.fill(); ctx.restore();
+  drawDumbbell(ctx, W*0.5, dbY, 0);
+  ctx.save(); ctx.strokeStyle="#C8E000"; ctx.lineWidth=3; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(W*0.5,dbY-26); ctx.lineTo(W*0.5,dbY-46); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W*0.5-7,dbY-38); ctx.lineTo(W*0.5,dbY-48); ctx.lineTo(W*0.5+7,dbY-38); ctx.stroke();
+  ctx.restore();
+  drawPhase(ctx, W, H, "Técnica correcta — control en todo el recorrido", false);
+};
+
+// ── TYPE DETECTOR ─────────────────────────────────────────
+function getType(nombre){
+  var n=(nombre||"").toLowerCase()
+    .replace(/[áàâ]/g,"a").replace(/[éèê]/g,"e").replace(/[íìî]/g,"i")
+    .replace(/[óòô]/g,"o").replace(/[úùû]/g,"u").replace(/ñ/g,"n");
+  var h=function(k){ return n.indexOf(k)!==-1; };
+  if(h("pec deck")||h("peck deck")||h("apertura")&&h("maquina")) return "pecdeck";
+  if(h("militar")||h("ohp")||h("overhead")) return "ohp";
+  if(h("press")||(h("fondo")&&!h("banco"))||h("push up")||h("flexion")) return "press";
+  if(h("sentadilla")||h("squat")||h("cuclilla")) return "squat";
+  if(h("peso muerto")||h("deadlift")||h("rdl")||h("rumano")||h("bisagra")) return "deadlift";
+  if(h("curl")||h("bicep")||h("rosca")) return "curl";
+  if(h("jalon")||h("dominad")||h("pull up")||h("chin up")) return "pull";
+  if(h("remo")||h("row")&&!h("cardio")) return "row";
+  if(h("elevacion")||(h("lateral")||h("frontal")||h("pajaro")||h("bird"))||h("deltoid")) return "shoulder";
+  if(h("plancha")||h("plank")||h("crunch")||h("abdomen")||h("abdominal")||h("core")||h("sit up")||h("russian")) return "core";
+  if(h("cardio")||h("correr")||h("running")||h("cinta")||h("bicicleta")||h("sprint")||h("hiit")||h("burpee")) return "cardio";
+  if(h("zancada")||h("lunge")||h("step")||h("bulgar")||h("split")) return "lunge";
+  return "default";
 }
 
-window.getEjercicioSVG = function(nombre){
-  var n = norm(nombre);
-  var h = function(k){ return n.indexOf(k) !== -1; };
-  if(h('hombro')||h('shoulder')||h('lateral')||h('elevaci')||h('deltoid')) return ANIMS.shoulder;
-  if(h('militar')||h('ohp')||h('press arriba')||h('overhead')) return ANIMS.ohp;
-  if(h('press')||h('pecho')||h('chest')||h('fondo')||h('dip')||h('push')) return ANIMS.press;
-  if(h('squat')||h('sentadilla')||h('cuclilla')||h('leg press')) return ANIMS.squat;
-  if(h('deadlift')||h('peso muerto')||h('sumo')||h('rdl')||h('bisagra')||h('hip hinge')) return ANIMS.deadlift;
-  if(h('curl')||h('bicep')||h('rosca')) return ANIMS.curl;
-  if(h('jalon')||h('jal')||h('dominad')||h('pull')||h('polea')) return ANIMS.pull;
-  if(h('remo')||h('row')||h('espalda')) return ANIMS.row;
-  if(h('tricep')||h('extensi')||h('pushdown')||h('fondos')) return ANIMS.press;
-  if(h('plancha')||h('plank')||h('core')||h('abdomen')||h('crunch')||h('sit')||h('oblicuo')) return ANIMS.core;
-  if(h('cardio')||h('correr')||h('running')||h('bicicleta')||h('salto')||h('sprint')||h('caminata')||h('hiit')) return ANIMS.cardio;
-  if(h('lunge')||h('zancada')||h('step')) return ANIMS.lunge;
-  return ANIMS.default;
+var DURATIONS = { press:8,squat:9,deadlift:9,curl:7,row:8,shoulder:7,pull:8,pecdeck:8,ohp:8,core:7,cardio:1.4,lunge:8,default:4 };
+var _loops = {};
+
+// ── PUBLIC API ─────────────────────────────────────────────
+window.getEjercicioAnimHTML = function(nombre, uid){
+  uid = uid || ("a"+Math.random().toString(36).slice(2,8));
+  var type = getType(nombre);
+  return '<canvas id="ej-anim-'+uid+'" data-ej="'+(nombre||"").replace(/"/g,"&quot;")+'" data-type="'+type+'" '+
+    'width="240" height="280" style="width:100%;height:auto;display:block;"></canvas>';
 };
+
+window.startEjercicioAnim = function(canvasId, nombre){
+  var canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  var type = canvas.getAttribute("data-type") || getType(nombre || canvas.getAttribute("data-ej") || "");
+  var fn = DRAW[type] || DRAW.default;
+  var dur = (DURATIONS[type] || 6) * 1000;
+  if(_loops[canvasId]) cancelAnimationFrame(_loops[canvasId]);
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  var start = null;
+  function frame(ts){
+    if(!start) start = ts;
+    var t = ((ts - start) / dur) % 1;
+    ctx.clearRect(0, 0, W, H);
+    // Subtle gradient bg
+    var g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"rgba(200,224,0,0.04)");
+    g.addColorStop(1,"rgba(242,242,247,0)");
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    fn(ctx, t, W, H);
+    _loops[canvasId] = requestAnimationFrame(frame);
+  }
+  _loops[canvasId] = requestAnimationFrame(frame);
+};
+
+window.stopEjercicioAnim = function(canvasId){
+  if(_loops[canvasId]){ cancelAnimationFrame(_loops[canvasId]); delete _loops[canvasId]; }
+};
+
+window.startAllAnimaciones = function(){
+  document.querySelectorAll("canvas[data-ej]").forEach(function(c){
+    window.startEjercicioAnim(c.id);
+  });
+};
+
+// Compatibility
+window.getEjercicioSVG = function(){ return null; };
 
 window.getEjercicioTecnica = function(nombre){
-  var n = norm(nombre);
-  var h = function(k){ return n.indexOf(k) !== -1; };
-  if(h('hombro')||h('shoulder')||h('lateral')||h('elevaci')||h('deltoid')||h('militar')||h('ohp')||h('overhead')) return TECNICA_EJ.shoulder;
-  if(h('press')||h('pecho')||h('chest')||h('fondo')||h('dip')||h('push')) return TECNICA_EJ.press;
-  if(h('squat')||h('sentadilla')||h('cuclilla')||h('leg press')) return TECNICA_EJ.squat;
-  if(h('deadlift')||h('peso muerto')||h('sumo')||h('rdl')||h('bisagra')) return TECNICA_EJ.deadlift;
-  if(h('curl')||h('bicep')||h('rosca')) return TECNICA_EJ.curl;
-  if(h('jalon')||h('jal')||h('dominad')||h('pull')||h('polea')) return TECNICA_EJ.pull;
-  if(h('remo')||h('row')||h('espalda')) return TECNICA_EJ.row;
-  if(h('plancha')||h('plank')||h('core')||h('abdomen')||h('crunch')||h('sit')||h('oblicuo')) return TECNICA_EJ.core;
-  if(h('cardio')||h('correr')||h('running')||h('bicicleta')||h('salto')||h('sprint')||h('caminata')||h('hiit')) return TECNICA_EJ.cardio;
-  if(h('lunge')||h('zancada')||h('step')) return TECNICA_EJ.lunge;
-  if(h('tricep')||h('extensi')||h('pushdown')) return TECNICA_EJ.pull;
-  return TECNICA_EJ.default;
+  var type = getType(nombre || "");
+  return window.TECNICA_EJ[type] || window.TECNICA_EJ.default;
 };
 
 })();

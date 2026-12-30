@@ -34,7 +34,7 @@
       '</div>' +
       (videos.length > 0
         ? '<div class="videos-scroll">' + videos.map(renderVideoCard).join("") + '</div>'
-        : '<p style="padding:0 20px;font-size:13px;color:rgba(255,255,255,0.3);">' + emptyMsg + '</p>'
+        : '<p style="padding:0 20px;font-size:13px;color:var(--text-secondary);line-height:1.5;">' + emptyMsg + '</p>'
       ) +
     '</div>';
   }
@@ -50,7 +50,7 @@
       '<div class="mv-box">' +
         '<div class="mv-head">' +
           '<span>' + titulo + '</span>' +
-          '<button class="mv-close">×</button>' +
+          '<button class="mv-close" aria-label="Cerrar">×</button>' +
         '</div>' +
         (embedUrl
           ? '<div class="mv-frame-wrap"><iframe src="' + embedUrl + '" allowfullscreen allow="autoplay"></iframe></div>'
@@ -93,18 +93,13 @@
     // Sección 2: Educativos
     var videosEdu = gymInfo.videos_educativos || [];
 
-    // Sección 3: Recetas (demo si no hay)
-    var videosRec = gymInfo.videos_recetas || [
-      { titulo:"Pizza fit de coliflor",   subtitulo:"280 kcal · 25 min", url:"" },
-      { titulo:"Hamburguesa proteica",     subtitulo:"420 kcal · 15 min", url:"" },
-      { titulo:"Brownie de proteína",      subtitulo:"180 kcal · 20 min", url:"" },
-      { titulo:"Snack de avena y banana",  subtitulo:"150 kcal · 5 min",  url:"" }
-    ];
+    // Sección 3: Recetas 
+    var videosRec = gymInfo.videos_recetas || [];
 
     var html = "<div style='padding-top:8px;padding-bottom:20px;'>";
     html += renderSeccion("Técnica de ejercicios",  "Cómo hacer bien cada movimiento",   videosEj,  "Tu coach aún no ha añadido videos. Pídele que los agregue.");
-    html += renderSeccion("Aprende",                "Nutrición, progreso y hábitos",      videosEdu, "Próximamente videos educativos de tu coach.");
-    html += renderSeccion("Recetas fit",            "Hamburguesas, pizzas y snacks sanos",videosRec, "Próximamente recetas.");
+    if(videosEdu.length) html += renderSeccion("Aprende",                "Nutrición, progreso y hábitos",      videosEdu, "Próximamente videos educativos de tu coach.");
+    if(videosRec.length) html += renderSeccion("Recetas fit",            "Hamburguesas, pizzas y snacks sanos",videosRec, "Próximamente recetas.");
     html += "</div>";
 
     document.getElementById("page-videos").innerHTML = html;

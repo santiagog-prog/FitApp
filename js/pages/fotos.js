@@ -123,7 +123,7 @@
       var f1 = fotosArr.find(function(f){ return f.id === compareSel[0]; });
       var f2 = fotosArr.find(function(f){ return f.id === compareSel[1]; });
       if(!f1 || !f2) return;
-      var ordenados = new Date(f1.fecha) <= new Date(f2.fecha) ? [f1,f2] : [f2,f1];
+      var ordenados = new Date(f1.fecha+"T12:00") <= new Date(f2.fecha+"T12:00") ? [f1,f2] : [f2,f1];
       box.innerHTML =
         "<h3 style='margin:18px 0 10px;'>Comparación</h3>" +
         "<div class='foto-compare-row'>" +

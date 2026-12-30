@@ -27,21 +27,6 @@
     "Hoy es un gran día para mejorar."
   ];
 
-  // ── ANIMAR NÚMERO ───────────────────────────────────────
-  function animarNumero(el, valorFinal, duracionMs, sufijo){
-    duracionMs = duracionMs || 800;
-    sufijo = sufijo || '';
-    var startTime = null;
-    function paso(timestamp){
-      if(!startTime) startTime = timestamp;
-      var progreso = Math.min((timestamp - startTime) / duracionMs, 1);
-      var easeOut = 1 - Math.pow(1 - progreso, 3);
-      el.textContent = Math.round(valorFinal * easeOut) + sufijo;
-      if(progreso < 1) requestAnimationFrame(paso);
-    }
-    requestAnimationFrame(paso);
-  }
-
   // ── NOTIFICACIONES ───────────────────────────────────────
   window.abrirNotificaciones = function(){
     var alumnoId = window.db.getAlumnoActual();
@@ -54,7 +39,7 @@
           '<div><div style="font-size:14px;color:var(--text);line-height:1.4;">' + n.texto + '</div>' +
           '<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">' + n.fecha + '</div></div></div>';
       }).join('') :
-      '<div style="text-align:center;padding:40px 0;color:var(--text-muted);font-size:14px;">No tienes notificaciones nuevas</div>';
+      '<div style="text-align:center;padding:40px 0;color:var(--text-muted);font-size:14px;">Tu coach aún no te ha escrito</div>';
     modal.innerHTML =
       '<div class="modal-bottom-sheet">' +
       '<div class="modal-handle"></div>' +
@@ -63,38 +48,45 @@
       '</div>' + itemsHTML + '</div>';
     modal.addEventListener('click', function(e){ if(e.target===modal) modal.remove(); });
     document.body.appendChild(modal);
+    window.db.marcarNotasLeidas(alumnoId);
+    var punto = document.querySelector('#ah-btn-notif .badge-dot');
+    if(punto) punto.remove();
   };
 
   // ── BÚSQUEDA ─────────────────────────────────────────────
   window.abrirBusqueda = function(){
     var modal = document.createElement('div');
-    modal.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:9999;padding:calc(env(safe-area-inset-top) + 16px) 20px 20px;';
+    modal.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:9999;overflow-y:auto;padding:calc(env(safe-area-inset-top, 0px) + 16px) 20px 20px;';
     modal.innerHTML =
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">' +
-        '<input id="search-input" class="search-input" placeholder="Buscar ejercicio, rutina, hábito..." autofocus>' +
-        '<button onclick="this.closest(\'[style*=fixed]\').remove()" style="background:none;border:none;color:var(--accent-text);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;">Cancelar</button>' +
+        '<input id="search-input" class="search-input" style="font-size:16px;" placeholder="Buscar un ejercicio" autocomplete="off">' +
+        '<button id="search-cerrar" style="min-height:44px;background:none;border:none;color:var(--accent-text);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;">Cerrar</button>' +
       '</div><div id="search-results"></div>';
     document.body.appendChild(modal);
-    setTimeout(function(){ var inp=document.getElementById('search-input'); if(inp) inp.focus(); },100);
-    document.getElementById('search-input').addEventListener('input', function(e){ buscarEnApp(e.target.value); });
+    var inp = document.getElementById('search-input'), res = document.getElementById('search-results');
+    document.getElementById('search-cerrar').addEventListener('click', function(){ modal.remove(); });
+    inp.addEventListener('input', function(){ buscarEjercicio(inp.value.trim(), res); });
+    res.addEventListener('click', function(e){
+      var f = e.target.closest('[data-video]');
+      if(f) window.abrirVideoPlayer(f.getAttribute('data-video'), f.getAttribute('data-nombre'));
+    });
+    inp.focus();
   };
 
-  function buscarEnApp(query){
-    if(!query||query.length<2){ document.getElementById('search-results').innerHTML=''; return; }
-    query = query.toLowerCase();
-    var ejercicios = window.db.getEjercicios ? window.db.getEjercicios() : [];
-    ejercicios = ejercicios.filter(function(e){ return e.nombre.toLowerCase().indexOf(query)!==-1; });
-    var resultsEl = document.getElementById('search-results');
-    if(!resultsEl) return;
-    if(ejercicios.length===0){
-      resultsEl.innerHTML='<div style="text-align:center;color:var(--text-muted);padding:40px 0;">Sin resultados para "'+query+'"</div>';
+  function buscarEjercicio(texto, res){
+    if(texto.length < 2){ res.innerHTML = ''; return; }
+    function plano(t){ return (t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    var q = plano(texto);
+    var hallados = window.db.getEjercicios().filter(function(e){ return plano(e.nombre + ' ' + (e.grupo||'')).indexOf(q) !== -1; }).slice(0, 20);
+    if(!hallados.length){
+      res.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:40px 0;">No encontré ese ejercicio.</div>';
       return;
     }
-    resultsEl.innerHTML = ejercicios.slice(0,15).map(function(e){
-      return '<div class="search-result-row">' +
-        '<div class="search-icon-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.5"><path d="M6 4v16M18 4v16M6 12h12"/></svg></div>' +
-        '<div><div style="font-size:14px;color:var(--text);font-weight:500;">' + e.nombre + '</div>' +
-        '<div style="font-size:12px;color:var(--text-muted);">' + (e.grupo||'Ejercicio') + '</div></div>' +
+    res.innerHTML = hallados.map(function(e){
+      return '<div class="search-result-row"' + (e.video_url ? ' role="button" data-video="' + e.video_url + '" data-nombre="' + e.nombre + '" style="cursor:pointer;"' : '') + '>' +
+        '<div class="search-icon-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.5"><path d="M6 4v16M18 4v16M6 12h12"/></svg></div>' +
+        '<div><div style="font-size:15px;color:var(--text);font-weight:600;">' + e.nombre + '</div>' +
+        '<div style="font-size:13px;color:var(--text-secondary);">' + (e.grupo||'Ejercicio') + (e.video_url ? ' · Ver video' : '') + '</div></div>' +
       '</div>';
     }).join('');
   }
@@ -114,131 +106,6 @@
 
   function pad2(n){ return n < 10 ? "0"+n : ""+n; }
 
-  // ── ANILLOS SVG ─────────────────────────────────────────
-  function renderStatRings(alumnoId){
-    var container = document.getElementById("stat-rings");
-    if(!container) return;
-
-    var fecha = window.db.fechaHoy();
-    var nutricion = window.db.getNutricion(alumnoId, fecha);
-    var registros = window.db.getRegistros(alumnoId);
-    var alumno    = window.db.getAlumnoPorId(alumnoId);
-    var plan      = alumno ? window.db.getPlanPorId(alumno.plan_alimentacion_id) : null;
-
-    // Kcal del día
-    var kcalHoy = 0;
-    if(nutricion && nutricion.alimentos){
-      nutricion.alimentos.forEach(function(a){ kcalHoy += (a.calorias || 0); });
-    }
-    // sumar extras
-    if(nutricion && nutricion.extras){
-      nutricion.extras.forEach(function(a){ kcalHoy += (a.calorias || 0); });
-    }
-    var kcalObj = plan ? (plan.calorias_objetivo || 2000) : 2000;
-
-    // Agua
-    var aguaHoy = (nutricion && nutricion.agua) ? nutricion.agua : 0;
-
-    // Ejercicios hoy
-    var ejHoy = 0, ejTotal = 1;
-    var regHoy = registros.filter(function(r){ return r.fecha === fecha; });
-    if(regHoy.length > 0){
-      var ultimo = regHoy[regHoy.length-1];
-      ejHoy   = ultimo.ejercicios_completados || 0;
-      ejTotal = ultimo.ejercicios_total || 1;
-    }
-
-    var racha = window.db.calcularRacha(alumnoId);
-
-    var rings = [
-      { valor:kcalHoy, maximo:kcalObj, etiqueta:"Calorías", unidad:"kcal", color:"#FF9500" },
-      { valor:ejHoy,   maximo:Math.max(ejTotal,1), etiqueta:"Ejercicios", unidad:"/"+ejTotal, color:"#34C759" },
-      { valor:racha,   maximo:30, etiqueta:"Racha", unidad:"días", color:"#C8E000" },
-      { valor:aguaHoy, maximo:8,  etiqueta:"Agua",  unidad:"/8",  color:"#0A84FF" }
-    ];
-
-    container.innerHTML = rings.map(function(ring){
-      var pct = Math.min((ring.valor / ring.maximo) * 100, 100);
-      var r = 28, circ = 2 * Math.PI * r;
-      var offset = circ - (pct / 100) * circ;
-      return '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">' +
-        '<svg width="72" height="72" viewBox="0 0 72 72">' +
-          '<circle cx="36" cy="36" r="28" fill="none" stroke="rgba(0,0,0,0.07)" stroke-width="5"/>' +
-          '<circle cx="36" cy="36" r="28" fill="none" stroke="' + ring.color + '" stroke-width="5" ' +
-            'stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" ' +
-            'stroke-dashoffset="' + offset.toFixed(1) + '" transform="rotate(-90 36 36)" ' +
-            'style="transition:stroke-dashoffset 0.8s ease;"/>' +
-          '<text x="36" y="33" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#1C1C1E">' + ring.valor + '</text>' +
-          '<text x="36" y="46" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" fill="#8E8E93">' + ring.unidad + '</text>' +
-        '</svg>' +
-        '<span style="font-size:11px;color:var(--text-muted);font-weight:600;text-align:center;">' + ring.etiqueta + '</span>' +
-      '</div>';
-    }).join("");
-  }
-
-  // ── CALENDARIO MES ───────────────────────────────────────
-  var _calState = { anio:new Date().getFullYear(), mes:new Date().getMonth() };
-
-  function renderCalendarioMes(alumnoId){
-    var container = document.getElementById("month-calendar");
-    if(!container) return;
-
-    var hoy = new Date();
-    var anio = _calState.anio, mes = _calState.mes;
-    var diasEnMes = new Date(anio, mes+1, 0).getDate();
-    var registros = window.db.getRegistros(alumnoId);
-    var nombresMes = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
-    var letras = ["D","L","M","X","J","V","S"];
-
-    var headerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 20px 10px;">' +
-        '<button onclick="window._navegarMes(-1)" style="background:none;border:none;color:var(--text-muted);font-size:22px;cursor:pointer;padding:6px;line-height:1;">‹</button>' +
-        '<span style="font-size:15px;font-weight:700;color:var(--text);">' + nombresMes[mes] + ' ' + anio + '</span>' +
-        '<button onclick="window._navegarMes(1)"  style="background:none;border:none;color:var(--text-muted);font-size:22px;cursor:pointer;padding:6px;line-height:1;">›</button>' +
-      '</div>';
-
-    var diasHTML = '<div id="days-scroll" style="display:flex;gap:6px;overflow-x:auto;padding:0 20px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">';
-    for(var d=1; d<=diasEnMes; d++){
-      var fecha = new Date(anio, mes, d);
-      var fechaStr = anio + "-" + pad2(mes+1) + "-" + pad2(d);
-      var esHoy = d===hoy.getDate() && mes===hoy.getMonth() && anio===hoy.getFullYear();
-      var tieneEntreno = registros.some(function(r){ return r.fecha === fechaStr; });
-      var letra = letras[fecha.getDay()];
-
-      var bg        = esHoy ? "#C8E000" : tieneEntreno ? "rgba(52,199,89,0.10)" : "var(--surface)";
-      var textColor = esHoy ? "#1C1C1E"  : tieneEntreno ? "#34C759" : "var(--text)";
-      var letraColor= esHoy ? "#1C1C1E"  : "var(--text-muted)";
-      var border    = esHoy ? "none"      : tieneEntreno ? "1px solid rgba(52,199,89,0.25)" : "1px solid var(--border)";
-
-      diasHTML += '<div id="day-' + fechaStr + '" ' +
-        'style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;' +
-        'min-width:44px;height:64px;border-radius:22px;background:' + bg + ';' +
-        'border:' + border + ';cursor:pointer;flex-shrink:0;transition:all 0.2s;">' +
-        '<span style="font-size:10px;font-weight:600;color:' + letraColor + ';">' + letra + '</span>' +
-        '<span style="font-size:17px;font-weight:700;color:' + textColor + ';">' + d + '</span>' +
-        (tieneEntreno
-          ? '<div style="width:5px;height:5px;border-radius:50%;background:#34C759;"></div>'
-          : '<div style="width:5px;height:5px;"></div>') +
-      '</div>';
-    }
-    diasHTML += '</div>';
-    container.innerHTML = headerHTML + diasHTML;
-
-    // scroll al hoy
-    setTimeout(function(){
-      var todayEl = document.getElementById("day-" + hoy.getFullYear() + "-" + pad2(hoy.getMonth()+1) + "-" + pad2(hoy.getDate()));
-      if(todayEl) todayEl.scrollIntoView({ behavior:"smooth", block:"nearest", inline:"center" });
-    }, 100);
-  }
-
-  window._navegarMes = function(dir){
-    _calState.mes += dir;
-    if(_calState.mes < 0){ _calState.mes = 11; _calState.anio--; }
-    if(_calState.mes > 11){ _calState.mes = 0;  _calState.anio++; }
-    var alumnoId = window.db.getAlumnoActual();
-    renderCalendarioMes(alumnoId);
-  };
-
   // ── INIT ────────────────────────────────────────────────
   window.init_inicio = function(){
     var alumno = window.db.getAlumnoPorId(window.ALUMNO_ID);
@@ -254,18 +121,18 @@
           "<svg viewBox='0 0 24 24' fill='none' stroke='#1C1C1E' stroke-width='2.2' stroke-linecap='round' width='20' height='20'><path d='M6 4v16M18 4v16M6 12h12M2 7h4M18 7h4M2 17h4M18 17h4'/></svg>" +
         "</div>" +
         "<div class='ah-icons'>" +
-          "<button class='ah-icon-btn' id='ah-btn-videos' style='position:relative;'>" +
+          "<button class='ah-icon-btn' id='ah-btn-videos' aria-label='Videos' style='position:relative;'>" +
             "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='var(--text-secondary)' stroke-width='2' stroke-linecap='round'><polygon points='23 7 16 12 23 17 23 7'/><rect x='1' y='5' width='15' height='14' rx='2'/></svg>" +
           "</button>" +
-          "<button class='ah-icon-btn' id='ah-btn-busqueda' style='position:relative;'>" +
+          "<button class='ah-icon-btn' id='ah-btn-busqueda' aria-label='Buscar' style='position:relative;'>" +
             "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='var(--text-secondary)' stroke-width='2' stroke-linecap='round'><circle cx='11' cy='11' r='8'/><path d='M21 21l-4.35-4.35'/></svg>" +
           "</button>" +
-          "<button class='ah-icon-btn' id='ah-btn-notif' style='position:relative;'>" +
+          "<button class='ah-icon-btn' id='ah-btn-notif' aria-label='Mensajes de tu coach' style='position:relative;'>" +
             "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='var(--text-secondary)' stroke-width='2' stroke-linecap='round'><path d='M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9'/><path d='M13.73 21a2 2 0 01-3.46 0'/></svg>" +
-            "<span class='badge-dot'></span>" +
+            (window.db.getNotas(alumno.id).some(function(n){ return !n.leida; }) ? "<span class='badge-dot'></span>" : "") +
           "</button>" +
-          "<div class='ah-avatar' id='ah-avatar-btn' style='overflow:hidden;position:relative;'>" +
-            "<span id='ah-avatar-initials'>" + alumno.nombre[0] + (alumno.apellido?alumno.apellido[0]:"") + "</span>" +
+          "<div class='ah-avatar' id='ah-avatar-btn' role='button' aria-label='Mi perfil' style='overflow:hidden;position:relative;'>" +
+            "<span id='ah-avatar-initials'>" + (alumno.nombre||"?").charAt(0) + (alumno.apellido?alumno.apellido[0]:"") + "</span>" +
             "<img id='ah-avatar-img' src='' style='display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:50%;'>" +
           "</div>" +
         "</div>" +
@@ -278,19 +145,15 @@
       var ahImg = document.getElementById("ah-avatar-img");
       ahImg.src = savedPhoto;
       ahImg.style.display = "block";
-      // Foto de perfil como fondo suave del header
-      header.style.backgroundImage = "linear-gradient(rgba(10,10,10,0.72) 0%, rgba(10,10,10,0.98) 100%), url('" + savedPhoto + "')";
-      header.style.backgroundSize = "cover";
-      header.style.backgroundPosition = "center top";
     }
 
     var rutina   = window.db.getRutinaPorId(alumno.rutina_id);
     var registros= window.db.getRegistros(alumno.id);
     var hoy      = new Date();
-    var diaSemanaIdx = (hoy.getDay() + 6) % 7;
-    var diaRutina= rutina ? rutina.dias[diaSemanaIdx % rutina.dias.length] : null;
-    var gym      = window.db.getGymInfo();
-    var notas    = window.db.getNotas(alumno.id);
+    var diaRutina= window.db.diaDeRutina(rutina, window.db.fechaHoy());
+    // Si hoy cambió de sesión en Entrena, manda esa
+    var cambio = localStorage.getItem("fitapp_rutina_override_" + alumno.id + "_" + window.db.fechaHoy());
+    if(cambio !== null && rutina && rutina.dias[+cambio]) diaRutina = rutina.dias[+cambio];
 
     var page = document.getElementById("page-inicio");
 
@@ -299,10 +162,8 @@
     var racha2 = window.db.calcularRacha ? window.db.calcularRacha(alumno.id) : 0;
     var nutriHoy = window.db.getNutricion(alumno.id, fechaHoyStr);
     var planObj  = window.db.getPlanPorId(alumno.plan_alimentacion_id);
-    var kcalHoy2 = 0;
-    if(nutriHoy && nutriHoy.extras) nutriHoy.extras.forEach(function(a){ kcalHoy2 += (a.calorias||0); });
-    window.db.getFoodScans(alumno.id, fechaHoyStr).forEach(function(s){ kcalHoy2 += (s.calorias||0); });
-    var notas = window.db.getNotas(alumno.id);
+    nutriHoy.scans = window.db.getFoodScans(alumno.id, fechaHoyStr);
+    var kcalHoy2 = Math.round(window.NutriUI.calcularTotalesDia(planObj, nutriHoy).kcal);
     var pasosHoy = (function(){
       var d = new Date();
       var fechaISO = d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
@@ -327,7 +188,7 @@
       "<div style='font-size:26px;font-weight:900;color:var(--text);letter-spacing:-0.8px;line-height:1.2;'>" + alumno.nombre + " 👋</div>" +
       (racha2 > 0 ? "<div style='display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:rgba(200,224,0,0.1);border:1px solid rgba(200,224,0,0.2);border-radius:50px;padding:5px 12px;'>" +
         "<span style='font-size:14px;'>🔥</span>" +
-        "<span style='font-size:12px;font-weight:700;color:var(--accent-text);'>" + racha2 + " días de racha</span>" +
+        "<span style='font-size:12px;font-weight:700;color:var(--accent-text);'>" + racha2 + (racha2 === 1 ? " entreno" : " entrenos seguidos") + "</span>" +
       "</div>" : "") +
     "</div>";
 
@@ -358,7 +219,7 @@
           (tieneEnt && !isHoy ? "<div style='width:5px;height:5px;border-radius:50%;background:#C8E000;opacity:0.6;'></div>" : "<div style='width:5px;height:5px;'></div>") +
         "</div>";
       }
-      html += "</div>";
+      html += "</div><div id='detalle-dia-home' hidden style='margin:0 20px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;'></div>";
     })();
 
     // ── Entreno de hoy ───────────────────────────────────
@@ -374,14 +235,14 @@
           "<div style='flex:1;min-width:0;'>" +
             "<div style='font-size:11px;font-weight:700;color:" + (hechoHoyT ? "#30D158" : "var(--accent-text)") + ";text-transform:uppercase;letter-spacing:0.8px;margin-bottom:3px;'>" + (hechoHoyT ? "Completado" : "Hoy") + "</div>" +
             "<div style='font-size:17px;font-weight:800;color:var(--text);letter-spacing:-0.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>" + diaRutina.nombre + "</div>" +
-            "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>" + diaRutina.ejercicios.length + " ejercicios" + (hechoHoyT ? " · ✅ ¡Listo!" : " · Toca para empezar") + "</div>" +
+            "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>" + (diaRutina.ejercicios||[]).length + " ejercicios" + (hechoHoyT ? " · ¡Listo!" : " · Toca para empezar") + "</div>" +
           "</div>" +
           "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='var(--text-muted)' stroke-width='2' stroke-linecap='round'><polyline points='9 18 15 12 9 6'/></svg>" +
         "</div>" +
       "</div>";
     } else {
       html += "<div style='margin:0 20px 16px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:18px 16px;'>" +
-        "<div style='font-size:14px;color:var(--text-muted);'>🌙 Día de descanso activo. La recuperación también cuenta.</div>" +
+        "<div style='font-size:14px;line-height:1.5;color:var(--text-secondary);'>" + (rutina ? "Hoy te toca descansar. El músculo crece mientras te recuperas." : "Tu coach está preparando tu rutina. Cuando esté lista, la verás aquí.") + "</div>" +
       "</div>";
     }
 
@@ -415,15 +276,15 @@
     var fsObj = window.calcularFitScore ? window.calcularFitScore(alumno.id, window.db.fechaHoy()) : null;
     html += "<div class='anim-fade-up d5' style='display:flex;gap:8px;margin:0 20px 20px;'>";
     html += "<div style='flex:1;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center;cursor:pointer;' id='mini-fitscore'>" +
-      "<div style='font-size:22px;font-weight:900;color:#C8E000;letter-spacing:-1px;'>" + (fsObj ? Math.round(fsObj.total) : "—") + "</div>" +
+      "<div style='font-size:22px;font-weight:900;color:var(--accent-text);letter-spacing:-1px;'>" + (fsObj ? Math.round(fsObj.total) : "—") + "</div>" +
       "<div style='font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:3px;'>FitScore</div>" +
     "</div>";
     html += "<div style='flex:1;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center;cursor:pointer;' id='mini-kcal'>" +
-      "<div style='font-size:22px;font-weight:900;color:#FF9F0A;letter-spacing:-1px;'>" + (kcalHoy2 > 0 ? kcalHoy2 : "—") + "</div>" +
+      "<div style='font-size:22px;font-weight:900;color:var(--text);letter-spacing:-1px;'>" + (kcalHoy2 > 0 ? kcalHoy2 : "—") + "</div>" +
       "<div style='font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:3px;'>Kcal hoy</div>" +
     "</div>";
     html += "<div style='flex:1;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;text-align:center;cursor:pointer;' id='mini-pasos'>" +
-      "<div style='font-size:22px;font-weight:900;color:#5AC8FA;letter-spacing:-1px;'>" + (pasosHoy > 999 ? (Math.round(pasosHoy/100)/10)+"k" : (pasosHoy > 0 ? pasosHoy : "—")) + "</div>" +
+      "<div style='font-size:22px;font-weight:900;color:var(--text);letter-spacing:-1px;'>" + (pasosHoy > 999 ? (Math.round(pasosHoy/100)/10)+"k" : (pasosHoy > 0 ? pasosHoy : "—")) + "</div>" +
       "<div style='font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:3px;'>Pasos</div>" +
     "</div>";
     html += "</div>";
@@ -448,8 +309,6 @@
     if(ahBusq) ahBusq.addEventListener("click", function(){ window.abrirBusqueda(); });
     var ahNotif = document.getElementById("ah-btn-notif");
     if(ahNotif) ahNotif.addEventListener("click", function(){ window.abrirNotificaciones(); });
-    var ahAvatar = document.getElementById("ah-avatar-btn");
-    if(ahAvatar) ahAvatar.addEventListener("click", function(){ window.irAPagina("perfil"); });
 
     // ── Ir a rutina ──────────────────────────────────────
     var btnRutina = document.getElementById("btn-ir-rutina");
@@ -481,19 +340,11 @@
         if(circulo) circulo.style.outline = "2px solid #C8E000";
         // Mostrar detalle del día
         var detalle = document.getElementById("detalle-dia-home");
-        if(!detalle){
-          var cont = document.createElement("div");
-          cont.id = "detalle-dia-home";
-          cont.style.cssText = "margin:0 20px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.06);";
-          var statsGrid = document.querySelector("#page-inicio > div > div[style*='grid-template-columns:1fr 1fr 1fr']");
-          if(statsGrid) statsGrid.before(cont);
-          detalle = cont;
-        }
+        detalle.hidden = false;
         var regsDelDia = window.db.getRegistros(window.ALUMNO_ID).filter(function(r){ return r.fecha === fecha; });
         var nutDelDia  = window.db.getNutricion(window.ALUMNO_ID, fecha);
-        var kcalDia = 0;
-        if(nutDelDia && nutDelDia.extras) nutDelDia.extras.forEach(function(a){ kcalDia += (a.calorias||0); });
-        if(nutDelDia && nutDelDia.alimentos) nutDelDia.alimentos.forEach(function(a){ kcalDia += (a.calorias||0); });
+        nutDelDia.scans = window.db.getFoodScans(window.ALUMNO_ID, fecha);
+        var kcalDia = Math.round(window.NutriUI.calcularTotalesDia(planObj, nutDelDia).kcal);
         var contenido = "";
         if(regsDelDia.length){
           contenido += regsDelDia.map(function(r){ return '<div style="font-size:13px;font-weight:600;color:var(--text);">✅ ' + r.sesion_nombre + (r.duracion_min ? ' · ' + r.duracion_min + ' min' : '') + '</div>'; }).join("");
@@ -501,7 +352,7 @@
           contenido += '<div style="font-size:13px;color:var(--text-muted);">Sin entrenamiento este día</div>';
         }
         if(kcalDia > 0) contenido += '<div style="font-size:12px;color:var(--accent-text);font-weight:600;margin-top:6px;">' + kcalDia + ' kcal registradas</div>';
-        detalle.innerHTML = '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">' + fecha + '</div>' + contenido;
+        detalle.innerHTML = '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">' + new Date(fecha + "T12:00").toLocaleDateString("es", { weekday:"long", day:"numeric", month:"long" }) + '</div>' + contenido;
       });
     });
   };

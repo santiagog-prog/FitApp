@@ -6,8 +6,8 @@
   function safe(fn, name){ try{ fn(); }catch(e){ console.error("[alumno] " + name, e); } }
 
   var tabPages = ["inicio", "agenda", "nutricion", "evolucion", "mas"];
-  var allPages = tabPages.concat(["perfil", "gym", "fotos", "habitos", "videos", "cardio", "editar", "reto"]);
-  var initialized = {};
+  var allPages = tabPages.concat(["perfil", "gym", "fotos", "habitos", "videos", "cardio", "editar"]);
+  var initialized = {}, anterior = "mas";
 
   window.ALUMNO_ID = null;
 
@@ -33,12 +33,14 @@
     });
     var el = document.getElementById("page-" + pageId);
     el.style.display = "block";
+    window.scrollTo(0, 0);
+    var cont = document.getElementById("app-content"); if(cont) cont.scrollTop = 0;
     if(!noTransition){
       el.classList.remove("page-transition-enter");
       void el.offsetWidth; // reflow
       el.classList.add("page-transition-enter");
     }
-    var activeBtn = document.querySelector('[data-tab="' + pageId + '"]');
+    var activeBtn = document.querySelector('#bottom-nav [data-tab="' + (tabPages.indexOf(pageId) === -1 ? "mas" : pageId) + '"]');
     if(activeBtn) activeBtn.classList.add("active");
 
     var initFn = window["init_" + pageId];
@@ -46,83 +48,16 @@
       safe(function(){ initFn(); }, "init_" + pageId);
     }
     initialized[pageId] = true;
+    // Las pantallas que no están en la barra de abajo necesitan cómo volver
+    var hueco = document.querySelector("#app-header .ah-top > div:first-child");
+    if(tabPages.indexOf(pageId) === -1 && hueco && !hueco.childNodes.length){
+      hueco.innerHTML = "<button class='ah-volver'><svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M15 18l-6-6 6-6'/></svg>Volver</button>";
+      hueco.firstChild.addEventListener("click", function(){ showPage(anterior === pageId ? "mas" : anterior); });
+    }
+    if(tabPages.indexOf(pageId) !== -1) anterior = pageId;
   }
 
   window.irAPagina = function(pageId){ showPage(pageId); };
-
-  var FRASES_SPLASH = [
-    "Tú puedes más de lo que crees.",
-    "Cada rep cuenta. Cada día importa.",
-    "Tu esfuerzo de hoy es tu cuerpo de mañana.",
-    "La disciplina supera al talento.",
-    "No hay atajos. Solo resultados reales.",
-    "El dolor de hoy es la fuerza de mañana.",
-    "Eres más fuerte de lo que sientes.",
-    "Hoy es el día. Siempre lo es."
-  ];
-
-  // Logo SVG inline (sin IDs de gradiente para evitar conflictos entre instancias)
-  var LOGO_SVG =
-    '<svg width="84" height="84" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:0 auto;">' +
-      '<rect width="96" height="96" rx="22" fill="#0F1500"/>' +
-      '<rect width="96" height="96" rx="22" fill="#162100" opacity=".8"/>' +
-      '<rect x="30" y="44" width="36" height="8" rx="4" fill="#C8E000"/>' +
-      '<rect x="19" y="38" width="12" height="20" rx="4" fill="#C8E000"/>' +
-      '<rect x="11" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>' +
-      '<rect x="65" y="38" width="12" height="20" rx="4" fill="#C8E000"/>' +
-      '<rect x="76" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>' +
-      '<rect x="43" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>' +
-      '<rect x="51" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>' +
-      '<circle cx="77" cy="19" r="6" fill="#C8E000" opacity=".25"/>' +
-      '<circle cx="77" cy="19" r="3" fill="#C8E000"/>' +
-    '</svg>';
-
-  function mostrarSplashAlumno(alumno, callback){
-    if(!document.getElementById("splash-keyframes")){
-      var ks = document.createElement("style");
-      ks.id = "splash-keyframes";
-      ks.textContent =
-        "@keyframes spFadeIn{from{opacity:0}to{opacity:1}}" +
-        "@keyframes spLogoIn{from{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}" +
-        "@keyframes spSlideUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}" +
-        "@keyframes spFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}" +
-        "@keyframes spFadeOut{from{opacity:1}to{opacity:0}}";
-      document.head.appendChild(ks);
-    }
-
-    var splash = document.createElement("div");
-    splash.id = "alumno-splash";
-    splash.style.cssText =
-      "position:fixed;inset:0;z-index:99999;background:#080808;" +
-      "display:flex;flex-direction:column;align-items:center;" +
-      "animation:spFadeIn .4s ease both;overflow:hidden;font-family:Inter,sans-serif;";
-
-    splash.innerHTML =
-      '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:0 32px;">' +
-        '<div style="opacity:0;animation:spLogoIn .8s .1s cubic-bezier(.34,1.5,.64,1) both;">' +
-          LOGO_SVG +
-        '</div>' +
-        '<div style="opacity:0;animation:spSlideUp .6s .35s cubic-bezier(.16,1,.3,1) both;text-align:center;">' +
-          '<div style="font-size:52px;font-weight:900;color:#FFFFFF;letter-spacing:-3px;line-height:1;margin-bottom:8px;">FitApp</div>' +
-          '<div style="width:36px;height:3px;border-radius:99px;background:#C8E000;margin:0 auto;"></div>' +
-        '</div>' +
-        '<div style="opacity:0;animation:spFadeUp .5s .6s ease both;text-align:center;">' +
-          '<div style="font-size:15px;font-style:italic;color:rgba(255,255,255,0.38);line-height:1.6;">' +
-            '&ldquo;Esto cambiará tu vida&rdquo;' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-
-    document.body.appendChild(splash);
-
-    function cerrar(){
-      splash.style.animation = "spFadeOut .4s ease both";
-      setTimeout(function(){ splash.remove(); callback(); }, 400);
-    }
-
-    splash.addEventListener("click", cerrar);
-    setTimeout(cerrar, 4000);
-  }
 
   document.addEventListener("DOMContentLoaded", function(){
     if(!ensureSesion()) return;
@@ -176,25 +111,11 @@
           }
           clearTimeout(_slowTimer);
           loadEl.remove();
-          // Migrar gym si sigue siendo el placeholder viejo
-          if(window.db.migrateGymIfNeeded) window.db.migrateGymIfNeeded();
-          var alumnoSplash = window.db.getAlumnoPorId(window.ALUMNO_ID);
-          // Auto-skip onboarding for demo user (code 1111)
-          if(alumnoSplash && alumnoSplash.codigo === "1111"){
-            localStorage.setItem("fitapp_onboarding_done_" + alumnoSplash.id, "1");
-          }
-          if(alumnoSplash){
-            mostrarSplashAlumno(alumnoSplash, function(){
-              // Mostrar onboarding si es la primera vez, si no ir a inicio
-              if(window.checkOnboarding && window.checkOnboarding()) return;
-              showPage("inicio", true); // sin transición: los tiles tienen su propia animación
-            });
-          } else {
-            if(window.checkOnboarding && window.checkOnboarding()) return;
-            showPage("inicio");
-          }
+          if(window.checkOnboarding && window.checkOnboarding()) return;
+          showPage("inicio", true); // sin transición: los tiles tienen su propia animación
         })
         .catch(function(err){
+          if(err.codigo === "sin_sesion"){ window.db.clearSesion(); location.href = "../index.html"; return; }
           console.error("[alumno] db.init error:", err);
           clearTimeout(_slowTimer);
           _dbInitRetries++;

@@ -121,8 +121,8 @@
     var totKcal=0, totProt=0, totCarb=0, totGrasa=0;
     if(plan && plan.comidas) plan.comidas.forEach(function(comida, ci){
       var opIdx = (estado.opciones && estado.opciones[ci]) || 0;
-      var op = comida.opciones[opIdx];
-      if(op) op.alimentos.forEach(function(a, ai){
+      var op = (comida.opciones||[])[opIdx];
+      if(op) (op.alimentos||[]).forEach(function(a, ai){
         var key = ci + "_" + ai;
         if(!estado.comidos || estado.comidos[key] !== true) return;
         if(estado.reemplazos && estado.reemplazos[key]) return;
@@ -149,7 +149,12 @@
 
   // Tarjeta de resumen (anillo + barras) — idéntica en Nutrición e Inicio
   function renderResumenCard(plan, estado){
-    if(!plan) return "";
+    if(!plan){
+      var t = calcularTotalesDia(null, estado);
+      return '<div class="nutri-resumen-card" style="display:block;"><div class="nutri-kcal-big">' + Math.round(t.kcal) + '</div>' +
+        '<div class="nutri-kcal-obj">kcal registradas</div>' +
+        '<div style="font-size:14px;line-height:1.5;color:var(--text-secondary);margin-top:10px;">Tu coach todavía no te asigna un plan. Mientras tanto, anota aquí lo que comes y el agua.</div></div>';
+    }
     var obj = plan.calorias_objetivo || 2000;
     var mac = plan.macros || { proteina:150, carbohidratos:200, grasas:65 };
     var tot = calcularTotalesDia(plan, estado);
@@ -223,7 +228,7 @@
         html += '</div>';
       }
 
-      html += '<button class="food-scan-btn ncb-scan" data-ci="' + ci + '" style="width:calc(100% - 28px);margin:0 14px 12px;">' +
+      if(window.db.escanerActivo) html += '<button class="food-scan-btn ncb-scan" data-ci="' + ci + '" style="width:calc(100% - 28px);margin:0 14px 12px;">' +
         '<span style="font-size:18px;">📸</span>' +
         '<span>Identificar con cámara</span>' +
         '<span style="font-size:11px;background:rgba(200,224,0,0.15);color:var(--accent-text);border-radius:99px;padding:3px 8px;font-weight:700;">IA</span>' +
@@ -235,7 +240,6 @@
     if(scansComida.length){
       html += '<div style="margin:4px 0 10px;">';
       scansComida.forEach(function(sc){
-        var idxGlobal = (estado.scans||[]).indexOf(sc);
         html += '<div class="scan-result-card" style="margin-bottom:10px;">' +
           '<div class="scan-result-hero">' +
             (sc.foto_preview ? '<img src="' + sc.foto_preview + '" class="scan-img-preview">' : '') +
@@ -261,7 +265,6 @@
           '<div class="scan-analysis-text">' + (sc.analisis||"") + '</div>' +
           '<div class="scan-alimentos-list">' +
             (sc.alimentos||[]).map(function(a){ return '<span class="scan-alimento-chip">' + a + '</span>'; }).join('') +
-            '<button onclick="window._eliminarScan(\'' + hoyKey + '\',' + idxGlobal + ')" style="background:none;border:none;color:var(--text-muted);font-size:11px;cursor:pointer;margin-left:8px;">✕ quitar</button>' +
           '</div>' +
         '</div>';
       });
@@ -276,14 +279,14 @@
         var comido = !!(estado.comidos && estado.comidos[key] === true);
         html += '<div class="ali-row' + (reemplazo ? " reemplazado" : "") + '">' +
           '<button class="ali-check' + (comido && !reemplazo ? " done" : "") + '" onclick="window._toggleComido(' + ci + ',' + ai + ')">' +
-            (comido && !reemplazo ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
+            (comido && !reemplazo ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C8E000" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
           '</button>' +
           '<div class="ali-body">' +
             '<div class="ali-nombre">' + a.cantidad + ' ' + a.nombre + '</div>' +
             (reemplazo ? '<div class="ali-reemplazo">🔄 ' + reemplazo.nombre + '</div>' : '') +
           '</div>' +
           '<div class="ali-kcal">' + a.calorias + '</div>' +
-          '<button class="ali-swap-btn" onclick="window._abrirReemplazo(' + ci + ',' + ai + ')" title="Reemplazar">🔄</button>' +
+          '<button class="ali-swap-btn" onclick="window._abrirReemplazo(' + ci + ',' + ai + ')" aria-label="Comí otra cosa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg></button>' +
         '</div>';
       });
       html += '</div>';
@@ -369,12 +372,6 @@
     if(!_estado.suplementos) _estado.suplementos = {};
     if(typeof _estado.agua !== "number") _estado.agua = 0;
 
-    if(!_plan){
-      document.getElementById("page-nutricion").innerHTML =
-        '<div style="text-align:center;padding:60px 20px;color:var(--text-muted);">Tu coach aún no ha asignado un plan de alimentación.</div>';
-      return;
-    }
-
     // Escaneos del día — se incluyen en el total (igual que en Inicio)
     var scansSel = window.db.getFoodScans(_alumno.id, fechaSel);
     _estado.scans = scansSel;
@@ -398,28 +395,31 @@
     html += renderResumenCard(_plan, _estado);
 
     // ── Comidas del día ──
-    _plan.comidas.forEach(function(comida, ci){
+    ((_plan && _plan.comidas) || []).forEach(function(comida, ci){
       var opIdx = _estado.opciones[ci] || 0;
-      var op = comida.opciones[opIdx];
+      var op = (comida.opciones||[])[opIdx];
       html += comidaHTML(comida, ci, op, _estado, _alumno.id, fechaSel);
     });
 
-    // ── Comidas registradas con foto ──
+    html += '<div style="padding:4px 16px 14px;">' +
+      '<button id="btn-otra-comida" style="width:100%;min-height:48px;background:var(--surface);border:1px solid var(--border);border-radius:50px;color:var(--text);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">+ Registrar otra comida</button></div>';
+
+    // ── Lo que comió fuera del plan ──
     if(_estado.extras.length){
-      html += '<div class="nutri-comida-blk"><div class="ncb-head"><div class="ncb-icon">📷</div><div class="ncb-info"><div class="ncb-nombre">Registradas con foto</div></div></div><div class="alimentos-lista">';
+      html += '<div class="nutri-comida-blk"><div class="ncb-head"><div class="ncb-icon">🍽️</div><div class="ncb-info"><div class="ncb-nombre">Otras comidas</div></div></div><div class="alimentos-lista">';
       _estado.extras.forEach(function(ex, exi){
         html += '<div class="ali-row">' +
           (ex.foto ? '<img src="' + ex.foto + '" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0;">' : '<div class="ali-check done"></div>') +
           '<div class="ali-body"><div class="ali-nombre">' + (ex.icono||"") + ' ' + ex.nombre + '</div></div>' +
           '<div class="ali-kcal">' + ex.calorias + '</div>' +
-          '<button class="ali-swap-btn" onclick="window._quitarExtra(' + exi + ')" title="Quitar">✕</button>' +
+          '<button class="ali-swap-btn" onclick="window._quitarExtra(' + exi + ')" aria-label="Quitar">✕</button>' +
         '</div>';
       });
       html += '</div></div>';
     }
 
     // ── Suplementos ──
-    if(_plan.suplementos && _plan.suplementos.length){
+    if(_plan && _plan.suplementos && _plan.suplementos.length){
       html += '<div style="padding:0 16px 4px;">';
       html += '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:10px;">Suplementos 💊</div>';
       html += '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;">';
@@ -447,7 +447,7 @@
     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">';
     for(var wi=0; wi<8; wi++){
       var wFull = wi < _estado.agua;
-      html += '<button onclick="window._toggleAgua(' + wi + ')" style="background:none;border:none;cursor:pointer;padding:2px;transition:transform .15s;" title="Vaso ' + (wi+1) + '">' +
+      html += '<button onclick="window._toggleAgua(' + wi + ')" style="background:none;border:none;cursor:pointer;padding:2px;transition:transform .15s;" aria-label="Vaso ' + (wi+1) + '" aria-pressed="' + wFull + '">' +
         '<svg width="32" height="46" viewBox="0 0 32 46" fill="none" xmlns="http://www.w3.org/2000/svg">' +
           '<path d="M6 3 L3 43 H29 L26 3 Z" stroke="' + (wFull?"rgba(0,160,220,0.7)":"rgba(0,0,0,0.18)") + '" stroke-width="1.5" fill="none" stroke-linejoin="round"/>' +
           (wFull ? '<path d="M7.5 22 L4.5 43 H27.5 L24.5 22 Z" fill="rgba(0,160,220,0.25)"/><path d="M7.3 20.5 L24.7 20.5 C24.7 20.5 25 22 16 22 C7 22 7.3 20.5 7.3 20.5Z" fill="rgba(0,160,220,0.4)"/>' : '') +
@@ -456,14 +456,9 @@
       '</button>';
     }
     html += '</div>';
-    html += '<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">' + _estado.agua + '/8 vasos completados</div></div>';
+    html += '<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">' + _estado.agua + ' de 8 vasos · ' + (_estado.agua * 0.25).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + ' litros</div></div>';
 
-    // ── Registrar con foto (manual, sin IA) ──
-    html += '<div style="padding:8px 16px 4px;">' +
-      '<button id="btn-foto-comida" style="width:100%;height:46px;background:var(--surface2);border:1px solid var(--border);border-radius:50px;color:var(--text-secondary);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">📷 Registrar comida manual con foto</button>' +
-      '<input type="file" accept="image/*" capture="environment" id="comida-foto-input" style="display:none;">' +
-      '<input type="file" accept="image/*" capture="environment" id="ia-foto-input" style="display:none;">' +
-    '</div>';
+    html += '<input type="file" accept="image/*" capture="environment" id="ia-foto-input" style="display:none;">';
 
     html += '<div style="height:20px;"></div></div>';
     document.getElementById("page-nutricion").innerHTML = html;
@@ -496,30 +491,7 @@
       }
     });
 
-    // Eventos agua
-    // (usados con onclick="window._toggleAgua(i)" inline)
-
-    // Foto
-    document.getElementById("btn-foto-comida").addEventListener("click", function(){
-      document.getElementById("comida-foto-input").click();
-    });
-    document.getElementById("comida-foto-input").addEventListener("change", function(e){
-      var file = e.target.files[0];
-      if(!file) return;
-      var reader = new FileReader();
-      reader.onload = function(ev){
-        var img = new Image();
-        img.onload = function(){
-          var ratio = Math.min(1, 320/img.width);
-          var canvas = document.createElement("canvas");
-          canvas.width = img.width*ratio; canvas.height = img.height*ratio;
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          abrirSelectorRapido(canvas.toDataURL("image/jpeg", 0.7));
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+    document.getElementById("btn-otra-comida").addEventListener("click", abrirRegistroManual);
 
     // AI scan: la API Key vive en el backend, el navegador solo sube la foto
     var iaFotoInput = document.getElementById("ia-foto-input");
@@ -574,7 +546,6 @@
 
           window.db.saveFoodScan(_alumno.id, result);
           window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
-          window.checkLogros && window.checkLogros(_alumno.id);
           _ocultarOverlayEscaneo();
           window.mostrarToast(matchIdx >= 0
             ? "✅ Identificado como " + comida.opciones[matchIdx].nombre + " · " + (result.calorias||0) + " kcal"
@@ -639,13 +610,6 @@
     if(ov) ov.remove();
   }
 
-  window._eliminarScan = function(fecha, idx){
-    var scans = window.db.getFoodScans(_alumno.id, fecha);
-    scans.splice(idx, 1);
-    try{ localStorage.setItem("fitapp_food_scans_" + _alumno.id + "_" + fecha, JSON.stringify(scans)); }catch(e){}
-    window.init_nutricion();
-  };
-
   window._selDia = function(idx){
     _diaSelIdx = idx;
     _openMeals = {};
@@ -662,6 +626,7 @@
   window._toggleAgua = function(i){
     _estado.agua = (_estado.agua === i+1) ? i : i+1;
     window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
+    window.mostrarMedallasNuevas(window.db.checkMedallas(_alumno.id));
     window.init_nutricion();
   };
 
@@ -671,120 +636,82 @@
     window.init_nutricion();
   };
 
-  var PROMPT_ESCANER_ESTRICTO =
-    "Eres un nutricionista experto en análisis visual de alimentos. Analiza ESTA imagen y detecta ABSOLUTAMENTE TODOS los componentes de comida que puedas ver, incluyendo guarniciones, salsas, bebidas, postres y cualquier alimento adicional separado. " +
-    "Para CADA componente individual devuelve: nombre en español, porción estimada, calorías, proteína en gramos, carbohidratos en gramos y grasas en gramos. " +
-    "NO omitas ningún componente visible. NO combines alimentos distintos en uno solo. " +
-    "Responde ÚNICAMENTE con un array JSON válido sin texto extra, sin markdown, sin comentarios. " +
-    "Formato exacto: [{\"nombre\":\"Arroz cocido\",\"porcion\":\"150g\",\"calorias\":195,\"proteina\":4,\"carbos\":43,\"grasas\":0}]";
+  // ── REGISTRO MANUAL ──────────────────────────────────────
+  // [nombre, kcal, proteína, carbos, grasas] por porción normal. Son valores aproximados.
+  var COMUNES = [
+    ["Huevo (1)",72,6,0,5],["Pechuga de pollo (120 g)",198,37,0,4],["Carne de res magra (120 g)",260,31,0,14],
+    ["Pescado blanco (120 g)",125,27,0,2],["Atún al agua (1 lata)",130,29,0,1],["Arroz cocido (1 taza)",205,4,45,0],
+    ["Papa cocida (1 mediana)",130,3,30,0],["Pasta cocida (1 taza)",220,8,43,1],["Lentejas (1 taza)",230,18,40,1],
+    ["Fréjol (1 taza)",225,15,40,1],["Pan (1 rebanada)",80,3,15,1],["Arepa (1 mediana)",190,4,38,2],
+    ["Avena (40 g)",150,5,27,3],["Plátano maduro cocido (1/2)",180,1,47,0],["Guineo (1)",105,1,27,0],["Manzana (1)",95,0,25,0],
+    ["Aguacate (1/2)",160,2,9,15],["Queso fresco (30 g)",80,5,1,6],["Yogur natural (1 vaso)",150,8,12,8],
+    ["Leche entera (1 vaso)",150,8,12,8],["Batido de proteína (1 medida)",120,24,3,2],["Maní (30 g)",170,7,5,14],
+    ["Ensalada sin aderezo (1 plato)",40,2,8,0],["Aceite (1 cucharada)",120,0,0,14],["Hamburguesa (1)",500,25,40,26],
+    ["Pizza (1 porción)",285,12,36,10],["Papas fritas (1 porción)",365,4,48,17],["Gaseosa (1 lata)",140,0,39,0],
+    ["Cerveza (1 lata)",150,1,13,0],["Chocolate (30 g)",160,2,17,10]
+  ];
 
-  function abrirSelectorRapido(fotoDataUrl){
-    var apiKey = localStorage.getItem("fitapp_claude_api_key") || "";
-    if(!apiKey){
-      apiKey = prompt("Ingresa tu API key de Anthropic para el escáner de IA:\n(Se guarda solo en tu dispositivo)") || "";
-      if(apiKey) localStorage.setItem("fitapp_claude_api_key", apiKey.trim());
+  function abrirRegistroManual(){
+    var campo = "width:100%;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 14px;color:var(--text);font-size:16px;font-family:inherit;box-sizing:border-box;";
+    function num(id, txt){
+      return '<label style="flex:1;min-width:0;font-size:12px;color:var(--text-secondary);">' + txt +
+        '<input id="' + id + '" type="number" inputmode="decimal" min="0" placeholder="0" style="' + campo + 'margin-top:4px;padding:0 8px;text-align:center;"></label>';
     }
-
     var modal = document.createElement("div");
-    modal.className = "modal-celebracion";
+    modal.className = "modal-bottom";
     modal.innerHTML =
-      '<div class="mc-card" style="text-align:left;max-height:85vh;overflow-y:auto;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">' +
-          '<h2 style="margin:0;">Escáner IA</h2>' +
-          '<button id="btn-cerrar-escaner" style="background:none;border:none;color:rgba(255,255,255,.4);font-size:22px;cursor:pointer;line-height:1;">×</button>' +
-        '</div>' +
-        '<img src="' + fotoDataUrl + '" style="width:100%;border-radius:12px;margin-bottom:14px;max-height:220px;object-fit:cover;">' +
-        '<div id="escaner-resultado">' +
-          '<div style="text-align:center;padding:24px 0;">' +
-            '<div style="font-size:13px;color:rgba(255,255,255,.4);margin-bottom:8px;">Analizando tu comida con IA...</div>' +
-            '<div style="width:36px;height:36px;border:3px solid rgba(200,224,0,.2);border-top-color:#C8E000;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto;"></div>' +
-          '</div>' +
-        '</div>' +
+      '<div class="modal-bottom-sheet" role="dialog" aria-label="Registrar otra comida" style="max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;">' +
+        '<div class="modal-handle"></div>' +
+        '<div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:14px;">¿Qué más comiste?</div>' +
+        '<input id="rm-nombre" autocomplete="off" aria-label="Alimento" placeholder="Escribe o elige de la lista" style="' + campo + '">' +
+        '<div id="rm-lista" style="display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none;"></div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">' +
+          '<span style="font-size:14px;color:var(--text);">Porciones</span>' +
+          '<div style="display:flex;align-items:center;gap:14px;">' +
+            '<button id="rm-menos" aria-label="Menos" style="width:44px;height:44px;border-radius:50%;border:none;background:var(--surface2);color:var(--text);font-size:20px;">−</button>' +
+            '<strong id="rm-porc" style="min-width:28px;text-align:center;font-size:18px;color:var(--text);">1</strong>' +
+            '<button id="rm-mas" aria-label="Más" style="width:44px;height:44px;border-radius:50%;border:none;background:var(--surface2);color:var(--text);font-size:20px;">+</button>' +
+          '</div></div>' +
+        '<div style="display:flex;gap:8px;">' + num("rm-kcal","Kcal") + num("rm-prot","Proteína g") + num("rm-carb","Carbos g") + num("rm-gras","Grasas g") + '</div>' +
+        '<div style="font-size:12px;color:var(--text-secondary);margin:10px 0 16px;">Valores aproximados por porción. Cámbialos si tienes la etiqueta.</div>' +
+        '<button id="rm-guardar" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;">Registrar</button>' +
       '</div>';
-
-    if(!document.getElementById("spin-style")){
-      var s = document.createElement("style");
-      s.id = "spin-style";
-      s.textContent = "@keyframes spin{to{transform:rotate(360deg)}}";
-      document.head.appendChild(s);
-    }
-
     document.body.appendChild(modal);
-    document.getElementById("btn-cerrar-escaner").addEventListener("click", function(){ modal.remove(); });
-
-    if(!apiKey){
-      document.getElementById("escaner-resultado").innerHTML =
-        '<p style="color:#FF453A;font-size:13px;text-align:center;">Sin API key. Toca el botón de foto otra vez para ingresarla.</p>';
-      return;
+    modal.addEventListener("click", function(e){ if(e.target === modal) modal.remove(); });
+    function q(id){ return document.getElementById(id); }
+    function sinTildes(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    var porc = 1;
+    function lista(){
+      var t = sinTildes(q("rm-nombre").value.trim());
+      q("rm-lista").innerHTML = COMUNES.map(function(c, i){
+        return t && sinTildes(c[0]).indexOf(t) === -1 ? "" :
+          '<button class="rm-op" data-i="' + i + '" style="flex-shrink:0;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-family:inherit;white-space:nowrap;">' + c[0] + '</button>';
+      }).join("");
     }
-
-    fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
-        max_tokens: 1024,
-        messages: [{
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: fotoDataUrl.replace(/^data:image\/jpeg;base64,/, "") } },
-            { type: "text", text: PROMPT_ESCANER_ESTRICTO }
-          ]
-        }]
-      })
-    })
-    .then(function(r){ return r.json(); })
-    .then(function(data){
-      var texto = (data.content && data.content[0] && data.content[0].text) || "";
-      var match = texto.match(/\[[\s\S]*\]/);
-      if(!match) throw new Error("Sin JSON en respuesta");
-      var alimentos = JSON.parse(match[0]);
-      if(!alimentos.length) throw new Error("Array vacío");
-
-      var checks = alimentos.map(function(_, i){ return true; });
-
-      function renderResultado(){
-        var html = '<div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Detectados · ' + alimentos.length + ' componentes</div>';
-        alimentos.forEach(function(al, i){
-          html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:.5px solid var(--border);">' +
-            '<input type="checkbox" id="al-chk-' + i + '" ' + (checks[i]?"checked":"") + ' style="margin-top:3px;accent-color:#C8E000;width:18px;height:18px;flex-shrink:0;">' +
-            '<div style="flex:1;">' +
-              '<div style="font-size:14px;font-weight:600;color:var(--text);">' + al.nombre + '</div>' +
-              '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">' + (al.porcion||"") + ' · P:' + al.proteina + 'g C:' + al.carbos + 'g G:' + al.grasas + 'g</div>' +
-            '</div>' +
-            '<div style="font-size:15px;font-weight:700;color:var(--accent-text);">' + al.calorias + '<span style="font-size:10px;font-weight:400;color:var(--text-muted);"> kcal</span></div>' +
-          '</div>';
-        });
-        html += '<button id="btn-registrar-escaner" style="width:100%;height:48px;background:#C8E000;border:none;border-radius:14px;color:#1C1C1E;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;margin-top:14px;">Registrar seleccionados</button>';
-        document.getElementById("escaner-resultado").innerHTML = html;
-
-        alimentos.forEach(function(_, i){
-          document.getElementById("al-chk-" + i).addEventListener("change", function(){ checks[i] = this.checked; });
-        });
-        document.getElementById("btn-registrar-escaner").addEventListener("click", function(){
-          var registrados = 0;
-          alimentos.forEach(function(al, i){
-            if(!checks[i]) return;
-            _estado.extras.push({ nombre:al.nombre, cantidad:al.porcion||"", calorias:al.calorias||0, proteina:al.proteina||0, carbos:al.carbos||0, grasas:al.grasas||0, icono:"📷", foto:fotoDataUrl });
-            registrados++;
-          });
-          window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
-          modal.remove();
-          window.mostrarToast("✅ " + registrados + " alimento" + (registrados!==1?"s":"") + " registrado" + (registrados!==1?"s":""));
-          window.init_nutricion();
-        });
-      }
-      renderResultado();
-    })
-    .catch(function(err){
-      document.getElementById("escaner-resultado").innerHTML =
-        '<p style="color:#FF453A;font-size:13px;text-align:center;padding:16px 0;">Error al analizar: ' + (err.message||"intenta de nuevo") + '</p>' +
-        '<button onclick="this.parentNode.parentNode.parentNode.remove()" style="width:100%;height:44px;background:#1C1C1C;border:1px solid rgba(255,255,255,.08);border-radius:12px;color:rgba(255,255,255,.6);font-size:14px;font-family:inherit;cursor:pointer;">Cerrar</button>';
+    lista();
+    q("rm-nombre").addEventListener("input", lista);
+    q("rm-lista").addEventListener("click", function(e){
+      var b = e.target.closest(".rm-op"); if(!b) return;
+      var c = COMUNES[+b.getAttribute("data-i")];
+      q("rm-nombre").value = c[0];
+      ["rm-kcal","rm-prot","rm-carb","rm-gras"].forEach(function(id, i){ q(id).value = c[i+1]; });
+    });
+    function porciones(d){ porc = Math.min(10, Math.max(0.5, porc + d)); q("rm-porc").textContent = String(porc).replace(".", ","); }
+    q("rm-menos").addEventListener("click", function(){ porciones(-0.5); });
+    q("rm-mas").addEventListener("click", function(){ porciones(0.5); });
+    q("rm-guardar").addEventListener("click", function(){
+      function v(id){ return Math.round(Math.max(0, parseFloat(q(id).value) || 0) * porc); }
+      var nombre = q("rm-nombre").value.trim(), kcal = v("rm-kcal");
+      if(!nombre){ window.mostrarToast("Escribe qué comiste"); return; }
+      if(!kcal || kcal > 5000){ window.mostrarToast("Revisa las calorías"); return; }
+      _estado.extras.push({ nombre: nombre + (porc === 1 ? "" : " ×" + String(porc).replace(".", ",")), calorias: kcal, proteina: v("rm-prot"), carbos: v("rm-carb"), grasas: v("rm-gras") });
+      window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
+      modal.remove();
+      window.mostrarToast("Registrado: " + kcal + " kcal");
+      window.init_nutricion();
     });
   }
+
+  // Versiones viejas guardaban aquí una clave privada: se borra
+  localStorage.removeItem("fitapp_claude_api_key");
 })();

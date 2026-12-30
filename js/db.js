@@ -1,124 +1,226 @@
 // ════════════════════════════════════════════════════════════
-// db.js v4 — Backend en Supabase (gratis para siempre)
-// Misma API pública que v3 — solo cambia la capa de red.
-//
-// PASOS PARA ACTIVAR:
-//  1. Crea proyecto en supabase.com (gratis, sin tarjeta)
-//  2. Ejecuta supabase-schema.sql en Dashboard → SQL Editor
-//  3. Copia tu Project URL y anon key aquí abajo
+// db.js v5 — Supabase con acceso privado, cola de envío y copia sin señal
+// Misma API pública que v4. Configuración en js/config.js
 // ════════════════════════════════════════════════════════════
 (function(){
   "use strict";
 
-  // ── CONFIGURACIÓN SUPABASE ─────────────────────────────────
-  // Reemplaza estos dos valores con los de tu proyecto:
-  //   Dashboard → Settings → API → Project URL / anon public key
-  var SUPABASE_URL = "https://afzhkcuyocklhyiivdal.supabase.co";
-  var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmemhrY3V5b2NrbGh5aWl2ZGFsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzODU4NTIsImV4cCI6MjEwMDk2MTg1Mn0.HdyaeqCkMqpFxQALGC1PGIdXgfLVJ90gEZgcsMQtoLU";
-
-  // URL de la función serverless para escaneo IA de comida.
-  // Déjalo vacío por ahora — funciona todo lo demás sin esto.
+  // ── CONFIGURACIÓN (js/config.js) ───────────────────────────
+  var CFG = window.FITAPP_CONFIG || {};
+  var SUPABASE_URL = (CFG.SUPABASE_URL||"").replace(/\/+$/,"");
+  var SUPABASE_KEY = CFG.SUPABASE_KEY||"";
   var VISION_URL = "";
+  var BASE = SUPABASE_URL + "/rest/v1", AUTH = SUPABASE_URL + "/auth/v1", STORAGE = SUPABASE_URL + "/storage/v1/object";
 
-  var BASE    = SUPABASE_URL + "/rest/v1";
-  var STORAGE = SUPABASE_URL + "/storage/v1/object";
-
-  var H = {
-    "Content-Type":  "application/json",
-    "apikey":        SUPABASE_KEY,
-    "Authorization": "Bearer " + SUPABASE_KEY
-  };
-
-  // ── HELPERS DE RED ─────────────────────────────────────────
-  // Convierte { alumno_id:"x", fecha_gte:"2024-01-01" }
-  // en ?select=*&alumno_id=eq.x&fecha=gte.2024-01-01
-  function qs(params){
-    var parts = ["select=*"];
-    Object.keys(params||{}).forEach(function(k){
-      var v = params[k];
-      if(v === undefined || v === null) return;
-      var m = k.match(/^(.+)_(gte|lte|gt|lt|neq)$/);
-      if(m) parts.push(m[1]+"="+m[2]+"."+v);
-      else   parts.push(k+"=eq."+v);
-    });
-    return "?" + parts.join("&");
-  }
-
-  function apiGet(table, params){
-    return fetch(BASE+"/"+table+qs(params), { headers:H })
-      .then(function(r){
-        if(!r.ok) return r.json().then(function(e){ throw new Error(e.message||"HTTP "+r.status); });
-        return r.json();
-      });
-  }
-
-  // Upsert: inserta o actualiza según la clave primaria de la tabla
-  function apiPost(table, body){
-    return fetch(BASE+"/"+table, {
-      method:"POST",
-      headers: Object.assign({}, H, { "Prefer":"resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify(body)
-    }).then(function(r){
-      if(r.status === 204 || r.status === 201) return {};
-      return r.json().then(function(d){ return d; });
-    });
-  }
-
-  function apiPatch(table, params, body){
-    var parts=[];
-    Object.keys(params||{}).forEach(function(k){ if(params[k]!=null) parts.push(k+"=eq."+params[k]); });
-    return fetch(BASE+"/"+table+(parts.length?"?"+parts.join("&"):""), {
-      method:"PATCH",
-      headers: Object.assign({}, H, { "Prefer":"return=minimal" }),
-      body: JSON.stringify(body)
-    }).then(function(){ return {}; });
-  }
-
-  function apiDelete(table, params){
-    var parts=[];
-    Object.keys(params||{}).forEach(function(k){ if(params[k]!=null) parts.push(k+"=eq."+params[k]); });
-    return fetch(BASE+"/"+table+(parts.length?"?"+parts.join("&"):""), {
-      method:"DELETE", headers:H
-    }).then(function(){ return {}; });
-  }
-
-  function apiUploadFile(file, prefix){
-    var path = (prefix||"uploads")+"/"+Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-    return fetch(STORAGE+"/fotos/"+path, {
-      method:"POST",
-      headers:{
-        "apikey": SUPABASE_KEY,
-        "Authorization":"Bearer "+SUPABASE_KEY,
-        "Content-Type": file.type||"application/octet-stream",
-        "x-upsert":"true"
-      },
-      body: file
-    }).then(function(r){ return r.json(); })
-      .then(function(d){
-        if(d.error) throw new Error(d.error);
-        return {
-          path: path,
-          url:  SUPABASE_URL+"/storage/v1/object/public/fotos/"+path
-        };
-      });
-  }
-
-  function apiDeleteUpload(path){
-    return fetch(STORAGE+"/fotos/"+path, {
-      method:"DELETE",
-      headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY }
-    });
-  }
-
-  function apiWrite(fn){
-    fn().then(function(r){ if(r&&r.error) console.warn("[db:write]",r.error); })
-        .catch(function(e){ console.warn("[db:write]",e.message); });
-  }
-
-  // ── SESIÓN ──────────────────────────────────────────────────
+  // ── ALMACÉN LOCAL ──────────────────────────────────────────
   var LS = "fitapp_";
   function lsGet(k){ try{ return JSON.parse(localStorage.getItem(LS+k)); }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem(LS+k,JSON.stringify(v)); return true; }catch(e){ return false; } }
+  function lsDel(k){ try{ localStorage.removeItem(LS+k); }catch(e){} }
+  function fallo(codigo, msg){ var e=new Error(msg||codigo); e.codigo=codigo; return e; }
+  function aviso(msg){ if(window.mostrarToast) window.mostrarToast(msg); else console.warn("[db]",msg); }
+
+  // ── SESIÓN ─────────────────────────────────────────────────
+  // Coach: correo + contraseña. Alumno: código personal → usuario anónimo.
+  function authPost(path, body){
+    if(!SUPABASE_URL) return Promise.reject(fallo("sin_config","Falta configurar Supabase en js/config.js"));
+    return fetch(AUTH+path,{ method:"POST", headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY}, body:JSON.stringify(body) })
+      .catch(function(){ throw fallo("red","Sin conexión"); })
+      .then(function(r){
+        return r.json().catch(function(){ return {}; }).then(function(d){
+          if(r.ok) return d;
+          throw fallo(r.status>=500||r.status===429 ? "red" : "rechazado", d.msg||d.error_description||d.message||("HTTP "+r.status));
+        });
+      });
+  }
+  function guardarAuth(d, rol){
+    var s={ at:d.access_token, rt:d.refresh_token, exp:Date.now()+(d.expires_in||3600)*1000, rol:rol };
+    lsSet("auth",s); return s;
+  }
+  var _refresco=null;
+  function token(){
+    var s=lsGet("auth");
+    if(!s) return Promise.reject(fallo("sin_sesion"));
+    if(s.exp-60000>Date.now()) return Promise.resolve(s.at);
+    if(!_refresco){
+      _refresco=authPost("/token?grant_type=refresh_token",{refresh_token:s.rt})
+        .then(function(d){ return guardarAuth(d,s.rol).at; })
+        .catch(function(e){ if(e.codigo==="rechazado"){ lsDel("auth"); throw fallo("sin_sesion"); } throw e; });
+      _refresco.then(function(){ _refresco=null; },function(){ _refresco=null; });
+    }
+    return _refresco;
+  }
+  function req(url, opt){
+    opt=opt||{};
+    return token().then(function(t){
+      return fetch(url,{ method:opt.method||"GET", body:opt.body,
+        headers:Object.assign({"apikey":SUPABASE_KEY,"Authorization":"Bearer "+t}, opt.body&&!opt.archivo?{"Content-Type":"application/json"}:{}, opt.headers||{}) })
+        .catch(function(){ throw fallo("red","Sin conexión"); });
+    }).then(function(r){
+      if(r.ok) return r.text().then(function(x){ return x?JSON.parse(x):null; });
+      return r.text().then(function(x){
+        throw fallo(r.status>=500||r.status===429||r.status===408 ? "red" : r.status===401 ? "sin_sesion" : "rechazado", x.slice(0,300));
+      });
+    });
+  }
+
+  // ── FILAS ──────────────────────────────────────────────────
+  // Lo que no sea una columna conocida viaja en "extra": así un campo nuevo
+  // en una pantalla nunca hace que la base rechace la fila entera.
+  var COL = {
+    alumnos:"id codigo nombre apellido edad genero objetivo nivel peso_inicial peso_actual altura fecha_inicio rutina_id plan_alimentacion_id whatsapp precio_mensual fecha_pago_proximo activo",
+    rutinas:"id nombre descripcion objetivo nivel duracion_semanas mesociclo dias",
+    planes:"id nombre objetivo calorias_objetivo macros descripcion suplementos comidas",
+    ejercicios:"id nombre grupo series repeticiones descanso_seg peso_sugerido nota_tecnica video_url foto",
+    gym_info:"id data updated_at",
+    registros:"id alumno_id fecha dia_numero sesion_nombre duracion_min sensacion rating nota ejercicios_completados ejercicios_total series_data ejercicios",
+    pesos:"alumno_id fecha kg",
+    medidas:"alumno_id fecha cuello pecho cintura cadera brazo_izq brazo_der muslo_izq muslo_der pantorrilla",
+    medallas_alumno:"alumno_id medalla_id",
+    notas:"id alumno_id fecha texto leida",
+    habitos:"id alumno_id nombre icono hora_sugerida racha creado",
+    habito_checks:"alumno_id fecha checks",
+    nutricion_diaria:"alumno_id fecha opciones comidos agua alimentos extras suplementos",
+    progreso_diario:"alumno_id fecha pasos agua_ml sueno_h calorias_activas",
+    fitscore:"alumno_id fecha score_data",
+    food_scans:"id alumno_id fecha scan_data",
+    objetivos:"id alumno_id data",
+    fotos:"id alumno_id storage_path fecha tipo descripcion",
+    datos_alumno:"alumno_id clave data",
+    solicitudes:"id creado nombre whatsapp datos estado"
+  };
+  Object.keys(COL).forEach(function(t){ COL[t]=COL[t].split(" "); });
+  function aFila(tabla, obj){
+    var f={}, ex={}, hay=false;
+    Object.keys(obj).forEach(function(k){
+      if(obj[k]===undefined) return;
+      if(COL[tabla].indexOf(k)>=0) f[k]=obj[k]; else { ex[k]=obj[k]; hay=true; }
+    });
+    if(hay) f.extra=ex;
+    return f;
+  }
+  // Las pantallas arman HTML con texto que escriben otras personas. Se cambian
+  // los caracteres peligrosos por parecidos inofensivos al LEER de la base.
+  var SEGURO={ "<":"‹", ">":"›", '"':"”", "'":"’", "`":"’", "\\":"/" };
+  function limpiar(v){
+    if(typeof v==="string") return v.replace(/[<>"'`\\]/g,function(c){ return SEGURO[c]; });
+    if(Array.isArray(v)) return v.map(limpiar);
+    if(v&&typeof v==="object"){ var o={}; Object.keys(v).forEach(function(k){ o[limpiar(k)]=limpiar(v[k]); }); return o; }
+    return v;
+  }
+  function deFila(f){ var ex=f.extra||{}, o=Object.assign({},ex,f); delete o.extra; return limpiar(o); }
+
+  // ── LECTURA ────────────────────────────────────────────────
+  function orden(t){
+    if(t==="solicitudes") return "creado.desc,id.asc";
+    var c=COL[t], o=[];
+    if(c.indexOf("fecha")>=0) o.push("fecha.asc");
+    if(c.indexOf("id")>=0) o.push("id.asc"); else if(c.indexOf("alumno_id")>=0) o.push("alumno_id.asc");
+    if(t==="medallas_alumno") o.push("medalla_id.asc");
+    if(t==="datos_alumno") o.push("clave.asc");
+    return o.join(",");
+  }
+  function filtros(params){
+    return Object.keys(params||{}).filter(function(k){ return params[k]!=null; }).map(function(k){
+      var m=k.match(/^(.+)_(gte|lte|gt|lt|neq)$/);
+      return (m?m[1]:k)+"="+(m?m[2]:"eq")+"."+encodeURIComponent(params[k]);
+    });
+  }
+  function apiGet(tabla, params){
+    var PAG=1000, todo=[];
+    function pagina(desde){
+      var q=["select=*"].concat(filtros(params),["order="+orden(tabla),"limit="+PAG,"offset="+desde]);
+      return req(BASE+"/"+tabla+"?"+q.join("&")).then(function(r){
+        todo=todo.concat(r||[]);
+        return (r||[]).length===PAG ? pagina(desde+PAG) : todo.map(deFila);
+      });
+    }
+    return pagina(0);
+  }
+
+  // ── ESCRITURA CON COLA ─────────────────────────────────────
+  // Todo cambio se guarda primero en el teléfono y se envía en orden.
+  // Sin señal espera; si la base lo rechaza, se avisa en pantalla.
+  function claveCola(){ var s=lsGet("auth"); return "cola_"+(s&&s.rol==="coach"?"coach":(lsGet("alumno_actual")||"nadie")); }
+  var _enviando=null, _reintento=null;
+  function encolar(op){
+    var k=claveCola(), c=lsGet(k)||[];
+    op.n=Date.now()+"_"+Math.random(); c.push(op);
+    if(!lsSet(k,c)){ borrarCopias(); if(!lsSet(k,c)) aviso("⚠️ Memoria llena: este cambio no se guardó"); }
+    guardarCopiaLuego();
+    enviarCola();
+    return Promise.resolve({});
+  }
+  function enviarCola(){
+    if(_enviando) return _enviando;
+    var k=claveCola();
+    function sig(){
+      var c=lsGet(k)||[], op=c[0];
+      if(!op){ marcarPendiente(0); return Promise.resolve(true); }
+      return req(BASE+"/"+op.t+(op.q||""),{ method:op.m, body:op.b?JSON.stringify(op.b):undefined,
+          headers:{ "Prefer":(op.m==="POST"?"resolution=merge-duplicates,":"")+"return=minimal" } })
+        .then(function(){ return true; },function(e){
+          if(e.codigo!=="rechazado") throw e;
+          console.error("[db] rechazado",op.t,e.message);
+          aviso("⚠️ Un cambio no se pudo guardar. Avísale a tu coach.");
+          return true;
+        }).then(function(){
+          lsSet(k,(lsGet(k)||[]).filter(function(x){ return x.n!==op.n; }));
+          return sig();
+        });
+    }
+    _enviando=sig().catch(function(){
+      marcarPendiente((lsGet(k)||[]).length);
+      clearTimeout(_reintento); _reintento=setTimeout(enviarCola,20000);
+      return false;
+    }).then(function(r){ _enviando=null; return r; });
+    return _enviando;
+  }
+  function marcarPendiente(n){
+    var el=document.getElementById("db-pendiente");
+    if(!n){ if(el) el.remove(); return; }
+    if(!document.body) return;
+    if(!el){
+      el=document.createElement("div"); el.id="db-pendiente";
+      el.style.cssText="position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:9998;background:#2A2A2A;color:#FFD60A;border-radius:99px;padding:6px 14px;font:700 12px Inter,sans-serif;pointer-events:none;white-space:nowrap;";
+      document.body.appendChild(el);
+    }
+    el.textContent="Sin señal · guardado en tu teléfono";
+  }
+  window.addEventListener("online",enviarCola);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden&&lsGet("auth")) enviarCola(); });
+
+  function q(params){ return "?"+filtros(params).join("&"); }
+  function apiPost(t, body){ return encolar({m:"POST",t:t,b:aFila(t,body)}); }
+  function apiPatch(t, params, body){ return encolar({m:"PATCH",t:t,q:q(params),b:aFila(t,body)}); }
+  function apiDelete(t, params){ return encolar({m:"DELETE",t:t,q:q(params)}); }
+  function apiWrite(fn){ fn(); }
+
+  // ── COPIA LOCAL (para abrir la app sin señal) ──────────────
+  var _copiaT=null;
+  function borrarCopias(){ Object.keys(localStorage).forEach(function(k){ if(k.indexOf(LS+"copia_")===0) localStorage.removeItem(k); }); }
+  function guardarCopia(){ var s=lsGet("auth"); if(C._aid&&s&&s.rol==="alumno") lsSet("copia_"+C._aid,C); }
+  function guardarCopiaLuego(){ clearTimeout(_copiaT); _copiaT=setTimeout(guardarCopia,400); }
+  window.addEventListener("pagehide",guardarCopia);
+
+  // ── FOTOS (privadas, con enlace temporal) ──────────────────
+  function rutaUrl(p){ return p.split("/").map(encodeURIComponent).join("/"); }
+  function firmarFotos(lista){
+    var rutas=lista.map(function(f){ return f.storage_path; }).filter(Boolean);
+    if(!rutas.length) return Promise.resolve(lista);
+    return req(STORAGE+"/sign/fotos",{ method:"POST", body:JSON.stringify({expiresIn:43200,paths:rutas}) }).then(function(r){
+      var m={}; (r||[]).forEach(function(x){ if(x.signedURL) m[x.path]=SUPABASE_URL+"/storage/v1"+x.signedURL; });
+      lista.forEach(function(f){ f.url=m[f.storage_path]||""; });
+      return lista;
+    }).catch(function(){ return lista; });
+  }
+  function apiUploadFile(file, prefix){
+    var path=prefix+"/"+Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    return req(STORAGE+"/fotos/"+rutaUrl(path),{ method:"POST", body:file, archivo:true, headers:{"Content-Type":file.type||"application/octet-stream"} })
+      .then(function(){ return firmarFotos([{storage_path:path}]); })
+      .then(function(l){ return { path:path, url:l[0].url }; });
+  }
+  function apiDeleteUpload(path){ return req(STORAGE+"/fotos/"+rutaUrl(path),{method:"DELETE"}).catch(function(){}); }
 
   // ── CACHÉ EN MEMORIA ────────────────────────────────────────
   var C = {
@@ -126,25 +228,23 @@
     gym_info:null, _aid:null,
     registros:[], pesos:[], medidas:[], medallas:[], notas:[],
     habitos:[], habito_checks:{}, nutricion:{}, progreso:{},
-    fitscore:{}, food_scans:{}, objetivos:[], fotos:[]
+    fitscore:{}, food_scans:{}, objetivos:[], fotos:[], datos:{}, solicitudes:[]
   };
 
   // ── CONSTANTES ───────────────────────────────────────────────
+  // Una sola lista de logros. "si" recibe un resumen de lo que la persona hizo.
   var MEDALLAS_DEF = [
-    { id:"primera_llama",   icono:"🔥", nombre:"Primera llama" },
-    { id:"racha_3",         icono:"📅", nombre:"3 seguidos" },
-    { id:"semana_completa", icono:"⚡", nombre:"Semana completa" },
-    { id:"mes_fuego",       icono:"🏅", nombre:"Mes de fuego" },
-    { id:"hidratado",       icono:"💧", nombre:"Hidratado" },
-    { id:"decimo_entreno",  icono:"💪", nombre:"10 entrenos" },
-    { id:"cincuenton",      icono:"🏆", nombre:"50 entrenos" },
-    { id:"primera_bajada",  icono:"📉", nombre:"Primera bajada" },
-    { id:"me_mido",         icono:"📏", nombre:"Me mido" },
-    { id:"madrugador",      icono:"🌅", nombre:"Madrugador" },
-    { id:"noctambulo",      icono:"🌙", nombre:"Noctámbulo" },
-    { id:"semana_limpia",   icono:"🥗", nombre:"Semana limpia" },
-    { id:"mes_completo",    icono:"🌟", nombre:"Mes completo" },
-    { id:"elite",           icono:"👑", nombre:"Élite" }
+    { id:"primera_llama",   icono:"🔥", nombre:"Primer entreno",    desc:"Completa tu primer entreno",            si:function(d){ return d.entrenos>=1; } },
+    { id:"racha_3",         icono:"📅", nombre:"3 seguidos",        desc:"3 entrenos sin romper la racha",        si:function(d){ return d.racha>=3; } },
+    { id:"semana_completa", icono:"⚡", nombre:"7 seguidos",        desc:"7 entrenos sin romper la racha",        si:function(d){ return d.racha>=7; } },
+    { id:"decimo_entreno",  icono:"💪", nombre:"10 entrenos",       desc:"Completa 10 entrenos",                  si:function(d){ return d.entrenos>=10; } },
+    { id:"mes_fuego",       icono:"🏅", nombre:"30 seguidos",       desc:"30 entrenos sin romper la racha",       si:function(d){ return d.racha>=30; } },
+    { id:"cincuenton",      icono:"🏆", nombre:"50 entrenos",       desc:"Completa 50 entrenos",                  si:function(d){ return d.entrenos>=50; } },
+    { id:"elite",           icono:"👑", nombre:"100 entrenos",      desc:"Completa 100 entrenos",                 si:function(d){ return d.entrenos>=100; } },
+    { id:"hidratado",       icono:"💧", nombre:"Hidratado",         desc:"8 vasos de agua en un día",             si:function(d){ return d.agua>=8; } },
+    { id:"pasos_10k",       icono:"👟", nombre:"10.000 pasos",      desc:"Camina 10.000 pasos en un día",         si:function(d){ return d.pasos>=10000; } },
+    { id:"me_mido",         icono:"📏", nombre:"Me mido",           desc:"Registra tus medidas",                  si:function(d){ return d.medidas>=1; } },
+    { id:"madrugador",      icono:"🌅", nombre:"Madrugador",        desc:"Termina un entreno antes de las 8 am",  si:function(d){ return d.madrugo; } }
   ];
 
   var ALIMENTOS_COMUNES = [
@@ -170,7 +270,7 @@
 
   // ── UTILIDADES ───────────────────────────────────────────────
   function generarId(prefix){ return (prefix||"id")+"_"+Date.now()+"_"+Math.random().toString(36).substr(2,5); }
-  function fechaHoy(){ return new Date().toISOString().split("T")[0]; }
+  function fechaHoy(){ return dFecha(0); } // hora local: en UTC, después de las 7 pm en Ecuador ya era "mañana"
   function pad2(n){ return n<10?"0"+n:""+n; }
   function dFecha(diasAtras){
     var d=new Date(); d.setDate(d.getDate()-diasAtras);
@@ -188,9 +288,19 @@
       agua:        row.agua        || 0,
       alimentos:   row.alimentos   || [],
       extras:      row.extras      || [],
-      suplementos: row.suplementos || {}
+      suplementos: row.suplementos || {},
+      reemplazos:  row.reemplazos  || {}
     };
   }
+
+  function ponerDatos(filas){
+    C.datos={};
+    filas.forEach(function(f){ (C.datos[f.alumno_id]=C.datos[f.alumno_id]||{})[f.clave]=f.data; });
+  }
+  function mezclar(lista, alumnoId){
+    return function(filas){ C[lista]=C[lista].filter(function(x){ return x.alumno_id!==alumnoId; }).concat(filas); };
+  }
+  function de(lista, alumnoId){ return alumnoId?lista.filter(function(x){ return x.alumno_id===alumnoId; }):lista.slice(); }
 
   // ════════════════════════════════════════════════════════════
   // window.db — API pública (idéntica a v3)
@@ -201,26 +311,65 @@
     HABITOS_ICONOS:    HABITOS_ICONOS,
     generarId:         generarId,
     fechaHoy:          fechaHoy,
+    fechaDe:           function(d){ return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate()); },
     ytEmbed:           ytEmbed,
 
-    // ── INIT LOGIN ────────────────────────────────────────────
-    initLogin: function(){
-      return apiGet("alumnos").then(function(r){
-        C.alumnos = r || [];
-        if(C.alumnos.length === 0) return window.db.seedDemo();
-      });
+    // ── ACCESO ───────────────────────────────────────────────
+    escanerActivo: !!VISION_URL,
+    configurado: function(){ return !!SUPABASE_URL; },
+    config: CFG,
+    rolSesion: function(){ var s=lsGet("auth"); return s?s.rol:null; },
+    // Devuelve el id del alumno, o null si el código no existe o está pausado
+    entrarConCodigo: function(codigo){
+      var s=lsGet("auth");
+      var listo=(s&&s.rol==="alumno") ? token().catch(function(e){ if(e.codigo==="sin_sesion") return nueva(); throw e; }) : nueva();
+      function nueva(){ return authPost("/signup",{data:{}}).then(function(d){ guardarAuth(d,"alumno"); }); }
+      return listo.then(function(){ return req(BASE+"/rpc/canjear_codigo",{method:"POST",body:JSON.stringify({p_codigo:codigo})}); })
+        .then(function(id){ if(id){ lsSet("alumno_actual",id); enviarCola(); } return id||null; });
+    },
+    entrarCoach: function(email, clave){
+      return authPost("/token?grant_type=password",{email:email,password:clave}).then(function(d){
+        guardarAuth(d,"coach"); lsDel("alumno_actual");
+        return req(BASE+"/rpc/es_coach",{method:"POST",body:"{}"});
+      }).then(function(si){ if(!si){ lsDel("auth"); throw fallo("rechazado","Esta cuenta no es de coach"); } });
+    },
+    // "Quiero empezar": se resuelve SOLO si la solicitud llegó de verdad
+    enviarSolicitud: function(nombre, whatsapp, datos){
+      if(!SUPABASE_URL) return Promise.reject(fallo("sin_config"));
+      return fetch(BASE+"/solicitudes",{ method:"POST",
+        headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY,"Prefer":"return=minimal"},
+        body:JSON.stringify({nombre:nombre,whatsapp:whatsapp,datos:datos}) })
+        .then(function(r){ if(!r.ok) return r.text().then(function(x){ throw fallo("rechazado",x); }); });
+    },
+    getSolicitudes: function(){ return C.solicitudes.slice(); },
+    atenderSolicitud: function(id){
+      C.solicitudes.forEach(function(s){ if(s.id===id) s.estado="atendida"; });
+      apiPatch("solicitudes",{id:id},{estado:"atendida"});
+    },
+    // 8 caracteres sin letras que se confundan (O/0, I/1, L)
+    generarCodigo: function(){
+      var L="ABCDEFGHJKMNPQRSTUVWXYZ23456789", s="";
+      while(s.length<8){ var b=crypto.getRandomValues(new Uint8Array(1))[0]; if(b<L.length*8) s+=L[b%L.length]; }
+      return s;
+    },
+
+    // ── DATOS SUELTOS POR ALUMNO (cuestionario, pagos, videos) ──
+    getDato: function(alumnoId, clave){ var d=(C.datos[alumnoId]||{})[clave]; return d===undefined?null:JSON.parse(JSON.stringify(d)); },
+    setDato: function(alumnoId, clave, data){
+      if(!C.datos[alumnoId]) C.datos[alumnoId]={};
+      C.datos[alumnoId][clave]=data;
+      apiPost("datos_alumno",{alumno_id:alumnoId,clave:clave,data:data});
     },
 
     // ── INIT ALUMNO ───────────────────────────────────────────
     init: function(alumnoId){
       C._aid = alumnoId;
       var minDate = dFecha(180);
-      return Promise.all([
+      return enviarCola().then(function(){ return Promise.all([
         apiGet("alumnos").then(function(r){ C.alumnos = r||[]; }),
         apiGet("rutinas").then(function(r){ C.rutinas = r||[]; }),
         apiGet("planes").then(function(r){ C.planes = r||[]; }),
         apiGet("ejercicios").then(function(r){ C.ejercicios = (r&&r.length)?r:(window.EJERCICIOS_DEFAULT||[]); }),
-        apiGet("vinculos").then(function(r){ C.vinculos = r||[]; }),
         apiGet("gym_info",{id:"main"}).then(function(r){ C.gym_info=(r&&r[0]&&r[0].data)?r[0].data:null; }),
         apiGet("registros",{alumno_id:alumnoId}).then(function(r){ C.registros=r||[]; }),
         apiGet("pesos",{alumno_id:alumnoId}).then(function(r){ C.pesos=r||[]; }),
@@ -254,32 +403,57 @@
           });
         }),
         apiGet("objetivos",{alumno_id:alumnoId}).then(function(r){ C.objetivos=(r||[]).map(function(row){ return row.data; }); }),
-        apiGet("fotos",{alumno_id:alumnoId}).then(function(r){ C.fotos=r||[]; })
-      ]).then(function(){
-        if(C.alumnos.length===0) return window.db.seedDemo();
+        apiGet("datos_alumno",{alumno_id:alumnoId}).then(ponerDatos),
+        apiGet("fotos",{alumno_id:alumnoId}).then(firmarFotos).then(function(r){ C.fotos=r||[]; })
+      ]); }).then(guardarCopia).catch(function(e){
+        // Sin señal: abrir con la última copia guardada en el teléfono
+        var copia = e.codigo==="red" ? lsGet("copia_"+alumnoId) : null;
+        if(!copia) throw e;
+        Object.keys(copia).forEach(function(k){ C[k]=copia[k]; });
+        marcarPendiente(1);
       });
     },
 
     // ── INIT COACH ────────────────────────────────────────────
     initCoach: function(){
-      return Promise.all([
+      if(window.db.rolSesion()!=="coach") return Promise.reject(fallo("sin_sesion"));
+      return enviarCola().then(function(){ return Promise.all([
         apiGet("alumnos").then(function(r){ C.alumnos=r||[]; }),
         apiGet("rutinas").then(function(r){ C.rutinas=r||[]; }),
         apiGet("planes").then(function(r){ C.planes=r||[]; }),
         apiGet("ejercicios").then(function(r){ C.ejercicios=(r&&r.length)?r:(window.EJERCICIOS_DEFAULT||[]); }),
-        apiGet("gym_info",{id:"main"}).then(function(r){ C.gym_info=(r&&r[0]&&r[0].data)?r[0].data:null; })
+        apiGet("gym_info",{id:"main"}).then(function(r){ C.gym_info=(r&&r[0]&&r[0].data)?r[0].data:null; }),
+        apiGet("registros",{fecha_gte:dFecha(120)}).then(function(r){ C.registros=r; }),
+        apiGet("pesos",{fecha_gte:dFecha(120)}).then(function(r){ C.pesos=r; }),
+        apiGet("notas",{fecha_gte:dFecha(120)}).then(function(r){ C.notas=r; }),
+        apiGet("datos_alumno").then(ponerDatos),
+        apiGet("solicitudes").then(function(r){ C.solicitudes=r; })
       ]).then(function(){
-        if(C.alumnos.length===0) return window.db.seedDemo();
-      });
+        // Quien no entrena hace más de 120 días no es "aún no empieza": se busca su historial
+        return Promise.all(C.alumnos.filter(function(a){
+          return !C.registros.some(function(r){ return r.alumno_id===a.id; });
+        }).map(function(a){ return apiGet("registros",{alumno_id:a.id}).then(mezclar("registros",a.id)); }));
+      }).then(function(){
+        if(C.rutinas.length===0) return window.db.seedPlantillas();
+      }); });
     },
 
+    // Las cargas van una tras otra: si el coach abre dos fichas seguidas, no se mezclan
     initAlumnoParaCoach: function(alumnoId){
+      var self=this;
+      C._carga=(C._carga||Promise.resolve()).catch(function(){}).then(function(){ return self._cargarAlumno(alumnoId); });
+      return C._carga;
+    },
+    cargarObjetivos: function(alumnoId){
+      return apiGet("objetivos",{alumno_id:alumnoId}).then(function(r){ C.objetivos=(r||[]).map(function(row){ return row.data; }); return C.objetivos.slice(); });
+    },
+    _cargarAlumno: function(alumnoId){
       C._aid = alumnoId;
       return Promise.all([
-        apiGet("registros",{alumno_id:alumnoId}).then(function(r){ C.registros=r||[]; }),
-        apiGet("pesos",{alumno_id:alumnoId}).then(function(r){ C.pesos=r||[]; }),
-        apiGet("medidas",{alumno_id:alumnoId}).then(function(r){ C.medidas=r||[]; }),
-        apiGet("notas",{alumno_id:alumnoId}).then(function(r){ C.notas=r||[]; }),
+        apiGet("registros",{alumno_id:alumnoId}).then(mezclar("registros",alumnoId)),
+        apiGet("pesos",{alumno_id:alumnoId}).then(mezclar("pesos",alumnoId)),
+        apiGet("medidas",{alumno_id:alumnoId}).then(mezclar("medidas",alumnoId)),
+        apiGet("notas",{alumno_id:alumnoId}).then(mezclar("notas",alumnoId)),
         apiGet("medallas_alumno",{alumno_id:alumnoId}).then(function(r){ C.medallas=(r||[]).map(function(x){ return x.medalla_id; }); }),
         apiGet("habitos",{alumno_id:alumnoId}).then(function(r){ C.habitos=r||[]; }),
         apiGet("habito_checks",{alumno_id:alumnoId,fecha_gte:dFecha(90)}).then(function(r){
@@ -291,7 +465,7 @@
           (r||[]).forEach(function(row){ C.nutricion[row.fecha]=rowToNutricion(row); });
         }),
         apiGet("objetivos",{alumno_id:alumnoId}).then(function(r){ C.objetivos=(r||[]).map(function(row){ return row.data; }); }),
-        apiGet("fotos",{alumno_id:alumnoId}).then(function(r){ C.fotos=r||[]; })
+        apiGet("fotos",{alumno_id:alumnoId}).then(firmarFotos).then(mezclar("fotos",alumnoId))
       ]);
     },
 
@@ -300,6 +474,7 @@
     getAlumnoPorCodigo: function(c){ return C.alumnos.find(function(a){ return a.codigo===c; })||null; },
     getAlumnoPorId:     function(id){ return C.alumnos.find(function(a){ return a.id===id; })||null; },
     saveAlumno: function(a){
+      Object.assign(a,limpiar(a));
       var idx=C.alumnos.findIndex(function(x){ return x.id===a.id; });
       if(idx>=0) C.alumnos[idx]=a; else C.alumnos.push(a);
       apiWrite(function(){ return apiPost("alumnos",a); });
@@ -311,15 +486,20 @@
     updateAlumno: function(id, cambios){
       var idx=C.alumnos.findIndex(function(a){ return a.id===id; });
       if(idx<0) return;
+      // Las pantallas de perfil usan otros nombres para peso y altura
+      cambios=limpiar(cambios);
+      if(cambios.peso_kg)   cambios.peso_actual=cambios.peso_kg;
+      if(cambios.altura_cm) cambios.altura=cambios.altura_cm;
       Object.assign(C.alumnos[idx], cambios);
       var a=C.alumnos[idx];
-      apiWrite(function(){ return apiPost("alumnos",a); });
+      if(window.db.rolSesion()==="coach") apiPost("alumnos",a); else apiPatch("alumnos",{id:id},a);
     },
 
     // ── RUTINAS ──────────────────────────────────────────────
     getRutinas: function(){ return C.rutinas.slice(); },
     getRutinaPorId: function(id){ return C.rutinas.find(function(r){ return r.id===id; })||null; },
     saveRutina: function(r){
+      r=limpiar(r);
       var idx=C.rutinas.findIndex(function(x){ return x.id===r.id; });
       if(idx>=0) C.rutinas[idx]=r; else C.rutinas.push(r);
       apiWrite(function(){ return apiPost("rutinas",r); });
@@ -329,10 +509,31 @@
       apiWrite(function(){ return apiDelete("rutinas",{id:id}); });
     },
 
+    // Qué toca ese día. null = descanso.
+    // 1) si los días tienen nombre de semana, manda eso; 2) si no, se reparten con descansos en medio
+    diaDeRutina: function(rutina, fecha){
+      var dias=(rutina&&rutina.dias)||[], n=dias.length;
+      if(!n) return null;
+      var i=(new Date(fecha+"T12:00").getDay()+6)%7;
+      if(dias.some(function(d){ return d.dia_semana; })){
+        var nombre=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"][i];
+        return dias.find(function(d){ return d.dia_semana===nombre; })||null;
+      }
+      if(dias.some(function(d){ return d.tipo==="descanso"; })) return dias[i]||null;
+      var pos=({1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4]}[n]||[0,1,2,3,4,5,6]).indexOf(i);
+      return dias[pos]||null;
+    },
+    // Meta diaria: la que puso el coach o la de siempre
+    metaDe: function(alumnoId, tipo){
+      var o=C.objetivos.find(function(x){ return x.tipo===tipo; });
+      return (o&&+o.meta)||{ pasos:8000, agua:2000 }[tipo]||0;
+    },
+
     // ── PLANES ───────────────────────────────────────────────
     getPlanes: function(){ return C.planes.slice(); },
     getPlanPorId: function(id){ return C.planes.find(function(p){ return p.id===id; })||null; },
     savePlan: function(p){
+      p=limpiar(p);
       var idx=C.planes.findIndex(function(x){ return x.id===p.id; });
       if(idx>=0) C.planes[idx]=p; else C.planes.push(p);
       apiWrite(function(){ return apiPost("planes",p); });
@@ -348,6 +549,7 @@
       return this.getEjercicios().find(function(e){ return e.nombre.toLowerCase()===(nombre||"").toLowerCase(); })||null;
     },
     saveEjercicio: function(e){
+      e=limpiar(e);
       var idx=C.ejercicios.findIndex(function(x){ return x.id===e.id; });
       if(idx>=0) C.ejercicios[idx]=e; else C.ejercicios.push(e);
       apiWrite(function(){ return apiPost("ejercicios",e); });
@@ -388,7 +590,9 @@
       return alumnoId?C.medidas.filter(function(m){ return m.alumno_id===alumnoId; }):C.medidas.slice();
     },
     saveMedidas: function(alumnoId, m){
-      m.alumno_id=alumnoId;
+      // Si ya había medidas de hoy, se completan en vez de borrarse
+      m=Object.assign({},C.medidas.find(function(x){ return x.alumno_id===alumnoId&&x.fecha===m.fecha; }),m,{alumno_id:alumnoId});
+      C.medidas=C.medidas.filter(function(x){ return !(x.alumno_id===alumnoId&&x.fecha===m.fecha); });
       C.medidas.push(m);
       apiWrite(function(){ return apiPost("medidas",Object.assign({alumno_id:alumnoId},m)); });
     },
@@ -397,16 +601,18 @@
     getNutricion: function(alumnoId, fecha){
       return C.nutricion[fecha]
         ?JSON.parse(JSON.stringify(C.nutricion[fecha]))
-        :{opciones:{},comidos:{},agua:0,alimentos:[],extras:[],suplementos:{}};
+        :{opciones:{},comidos:{},agua:0,alimentos:[],extras:[],suplementos:{},reemplazos:{}};
     },
     saveNutricion: function(alumnoId, fecha, datos){
+      datos=limpiar(datos);
       C.nutricion[fecha]=JSON.parse(JSON.stringify(datos));
       apiWrite(function(){
         return apiPost("nutricion_diaria",{
           alumno_id:alumnoId, fecha:fecha,
           opciones:datos.opciones||{}, comidos:datos.comidos||{},
           agua:datos.agua||0, alimentos:datos.alimentos||[],
-          extras:datos.extras||[], suplementos:datos.suplementos||{}
+          extras:datos.extras||[], suplementos:datos.suplementos||{},
+          reemplazos:datos.reemplazos||{}
         });
       });
     },
@@ -430,29 +636,26 @@
       return false;
     },
     checkMedallas: function(alumnoId){
-      var self=this, registros=this.getRegistros(alumnoId), nuevas=[];
-      if(registros.length>=1  && self.desbloquearMedalla(alumnoId,"primera_llama"))  nuevas.push("primera_llama");
-      if(registros.length>=10 && self.desbloquearMedalla(alumnoId,"decimo_entreno")) nuevas.push("decimo_entreno");
-      if(registros.length>=50 && self.desbloquearMedalla(alumnoId,"cincuenton"))     nuevas.push("cincuenton");
-      if(this.getMedidas(alumnoId).length>=1 && self.desbloquearMedalla(alumnoId,"me_mido")) nuevas.push("me_mido");
-      var racha=this.calcularRacha(alumnoId);
-      if(racha>=3  && self.desbloquearMedalla(alumnoId,"racha_3"))         nuevas.push("racha_3");
-      if(racha>=7  && self.desbloquearMedalla(alumnoId,"semana_completa")) nuevas.push("semana_completa");
-      if(racha>=30 && self.desbloquearMedalla(alumnoId,"mes_fuego"))       nuevas.push("mes_fuego");
-      if(racha>=60 && self.desbloquearMedalla(alumnoId,"elite"))           nuevas.push("elite");
-      return nuevas;
+      var self=this, regs=this.getRegistros(alumnoId);
+      function mayor(obj,campo){ return Object.keys(obj).reduce(function(m,f){ return Math.max(m,+obj[f][campo]||0); },0); }
+      var d={ entrenos:regs.length, racha:this.calcularRacha(alumnoId), medidas:this.getMedidas(alumnoId).length,
+        agua:mayor(C.nutricion,"agua"), pasos:mayor(C.progreso,"pasos"),
+        madrugo:regs.some(function(r){ return r.hora&&r.hora<"08:00"&&r.hora>="04:00"; }) };
+      return MEDALLAS_DEF.filter(function(m){ return m.si(d)&&self.desbloquearMedalla(alumnoId,m.id); }).map(function(m){ return m.id; });
     },
 
     // ── NOTAS ────────────────────────────────────────────────
-    getNotas: function(alumnoId){ return C.notas.slice(); },
+    getNotas: function(alumnoId){ return de(C.notas,alumnoId); },
     saveNota: function(alumnoId, nota){
+      nota=limpiar(nota);
       nota.alumno_id=alumnoId;
       if(!nota.id) nota.id=generarId("nota");
       C.notas.push(nota);
       apiWrite(function(){ return apiPost("notas",nota); });
     },
     marcarNotasLeidas: function(alumnoId){
-      C.notas=C.notas.map(function(n){ n.leida=true; return n; });
+      if(!de(C.notas,alumnoId).some(function(n){ return !n.leida; })) return;
+      C.notas.forEach(function(n){ if(n.alumno_id===alumnoId) n.leida=true; });
       apiWrite(function(){ return apiPatch("notas",{alumno_id:alumnoId},{leida:true}); });
     },
 
@@ -462,84 +665,15 @@
       C.gym_info=info;
       apiWrite(function(){ return apiPost("gym_info",{id:"main",data:info,updated_at:new Date().toISOString()}); });
     },
-    migrateGymIfNeeded: function(){
-      var self=this;
-      var g=C.gym_info;
-      if(!g || g.nombre !== "Partner Gym EC"){
-        self.saveGymInfo({
-          activo:true,
-          nombre:"Partner Gym EC",tagline:"Entrena diferente. Crece en comunidad.",
-          logo_url:"",sede:"Sede El Tejar",
-          direccion:"El Tejar, Quito, Ecuador",
-          maps_url:"https://maps.google.com/?q=Partner+Gym+EC+El+Tejar+Quito",
-          telefono:"+593999999999",whatsapp:"+593999999999",instagram:"partnergymec",
-          horarios_atencion:[
-            {dias:"Lunes a Viernes",apertura:"06:00",cierre:"21:00"},
-            {dias:"Sábado",apertura:"09:00",cierre:"12:00"}
-          ],
-          clases:[
-            {dia:0,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-            {dia:0,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:0,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:0,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-            {dia:0,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:0,hora:"19:15",nombre:"Funcional + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-            {dia:0,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:1,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-            {dia:1,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:1,hora:"08:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-            {dia:1,hora:"08:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-            {dia:1,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-            {dia:1,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:1,hora:"19:15",nombre:"HYROX + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:10,tipo:"funcional"},
-            {dia:1,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:2,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-            {dia:2,hora:"07:00",nombre:"Bailoterapia + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:2,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:2,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-            {dia:2,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-            {dia:2,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:2,hora:"19:15",nombre:"Funcional + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-            {dia:2,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:3,hora:"06:00",nombre:"HYROX",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:10,tipo:"funcional"},
-            {dia:3,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:3,hora:"08:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-            {dia:3,hora:"08:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-            {dia:3,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-            {dia:3,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:3,hora:"19:15",nombre:"Funcional + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-            {dia:3,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:4,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-            {dia:4,hora:"07:00",nombre:"Bailoterapia + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:4,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:4,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-            {dia:4,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:4,hora:"19:15",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-            {dia:5,hora:"09:00",nombre:"Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:5,hora:"09:30",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-            {dia:5,hora:"10:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"}
-          ],
-          servicios:[
-            {icono:"pesas",nombre:"Sala de pesas"},{icono:"spinning",nombre:"Spinning / Indoor Cycling"},
-            {icono:"yoga",nombre:"Yoga y Pilates"},{icono:"cardio",nombre:"Bailoterapia"},
-            {icono:"cardio",nombre:"HYROX"},{icono:"cardio",nombre:"Kick Boxing"},{icono:"vestuarios",nombre:"Vestuarios"}
-          ],
-          galeria:[],videos_educativos:[],videos_recetas:[],
-          anuncios:[{id:"anuncio_001",titulo:"¡Bienvenido a Partner Gym EC!",texto:"Entrenamos diferente. Cada clase, cada rep, te acerca a tu mejor versión. 💪",fecha:"2026-08-01",destacado:true}],
-          normas:["Trae siempre tu toalla personal.","Limpia el equipo después de usarlo.","Respeta los turnos en las máquinas.","No se permite comida en la sala de pesas.","Reserva tu clase con anticipación."],
-          cupones:[],promociones:[],
-          referidos:{activo:true,premio_referidor:"1 semana gratis",premio_referido:"10% descuento",descripcion:"Comparte tu código con un amigo y los dos ganan."},
-          puntos_config:{activo:true,puntos_por_entreno:10,texto_canje:"Acumula puntos y canjéalos en recepción de Partner Gym."}
-        });
-      }
-    },
+    migrateGymIfNeeded: function(){},
 
     // ── FOTOS ────────────────────────────────────────────────
-    getFotos: function(alumnoId){ return C.fotos.slice(); },
+    getFotos: function(alumnoId){ return de(C.fotos,alumnoId); },
     saveFoto: function(alumnoId, foto){
       foto.alumno_id=alumnoId;
       C.fotos.push(foto);
-      apiWrite(function(){ return apiPost("fotos",foto); });
+      var fila=Object.assign({},foto); delete fila.url; // el enlace es temporal, no se guarda
+      apiPost("fotos",fila);
     },
     deleteFoto: function(alumnoId, id){
       var foto=C.fotos.find(function(f){ return f.id===id; });
@@ -549,7 +683,7 @@
     },
     uploadFoto: function(alumnoId, file, metadata){
       var self=this;
-      return apiUploadFile(file,"fotos/"+alumnoId).then(function(r){
+      return apiUploadFile(file,alumnoId).then(function(r){
         if(r.error) throw new Error(r.error);
         var foto=Object.assign({id:generarId("foto"),alumno_id:alumnoId,storage_path:r.path,url:r.url},metadata||{});
         self.saveFoto(alumnoId,foto);
@@ -558,8 +692,9 @@
     },
 
     // ── HÁBITOS ──────────────────────────────────────────────
-    getHabitos: function(alumnoId){ return C.habitos.length?C.habitos.slice():(window.__HABITOS_DEMO__||[]); },
+    getHabitos: function(alumnoId){ return C.habitos.length?C.habitos.slice():[]; },
     saveHabito: function(alumnoId, habito){
+      habito=limpiar(habito);
       habito.alumno_id=alumnoId;
       var idx=C.habitos.findIndex(function(h){ return h.id===habito.id; });
       if(idx>=0) C.habitos[idx]=habito; else C.habitos.push(habito);
@@ -579,12 +714,12 @@
     },
     getHabitosCompletadosHoy: function(alumnoId, fecha){
       var diaChecks=C.habito_checks[fecha]||{};
-      return Object.keys(diaChecks).filter(function(k){ return diaChecks[k]; });
+      return C.habitos.filter(function(h){ return diaChecks[h.id]; }).map(function(h){ return h.id; });
     },
     calcularRachaHabito: function(alumnoId, habitoId){
       var checks=C.habito_checks;
       var fechas=Object.keys(checks).filter(function(f){ return checks[f][habitoId]; }).sort().reverse();
-      if(!fechas.length) return 0;
+      if(!fechas.length||fechas[0]<dFecha(1)) return 0; // ni hoy ni ayer: se rompió
       var racha=1;
       for(var i=0;i<fechas.length-1;i++){
         if((new Date(fechas[i])-new Date(fechas[i+1]))/86400000===1) racha++; else break;
@@ -595,7 +730,7 @@
     // ── SESIÓN ───────────────────────────────────────────────
     getAlumnoActual: function(){ return lsGet("alumno_actual"); },
     setAlumnoActual: function(id){ return lsSet("alumno_actual",id); },
-    clearSesion:     function(){ localStorage.removeItem(LS+"alumno_actual"); },
+    clearSesion:     function(){ borrarCopias(); lsDel("alumno_actual"); lsDel("auth"); },
 
     // ── VISIÓN IA (escaneo de comida) ─────────────────────────
     // Requiere una función serverless con la OpenAI API key.
@@ -681,16 +816,18 @@
     // ── ACTIVIDAD / RACHAS ───────────────────────────────────
     getActividadReciente: function(alumnoId, dias){
       var corte=new Date(); corte.setDate(corte.getDate()-(dias||7));
-      return C.registros.filter(function(r){ return new Date(r.fecha)>=corte; });
+      return this.getRegistros(alumnoId).filter(function(r){ return new Date(r.fecha+"T12:00")>=corte; });
     },
     calcularRacha: function(alumnoId){
       var registros=this.getRegistros(alumnoId);
       if(!registros.length) return 0;
       var fechas=registros.map(function(r){ return r.fecha; });
       fechas=fechas.filter(function(f,i){ return fechas.indexOf(f)===i; }).sort().reverse();
+      // Dos días de descanso no rompen la racha; más, sí
+      if((new Date(fechaHoy())-new Date(fechas[0]))/86400000>3) return 0;
       var racha=1;
       for(var i=0;i<fechas.length-1;i++){
-        if((new Date(fechas[i])-new Date(fechas[i+1]))/86400000===1) racha++; else break;
+        if((new Date(fechas[i])-new Date(fechas[i+1]))/86400000<=3) racha++; else break;
       }
       return racha;
     },
@@ -719,11 +856,11 @@
     getVinculoDe: function(alumnoId){ return C.vinculos.find(function(v){ return v.alumno1===alumnoId||v.alumno2===alumnoId; })||null; },
     vinculoEstaActivo: function(vinculo){ return vinculo&&vinculo.confirmado_por.length===2; },
 
-    // ── SEED DEMO ────────────────────────────────────────────
-    seedDemo: function(){
+    // ── PLANTILLAS INICIALES (solo si el coach no tiene rutinas) ──
+    seedPlantillas: function(){
       var self=this;
       var rutina={
-        id:"r_demo1",nombre:"PPL-TP 2 - Santiago",
+        id:"r_plantilla1",nombre:"Plantilla: Push Pull Legs + Torso",
         descripcion:"Push Pull Legs + Torso Pierna — Mesociclo 2",
         objetivo:"ganancia_muscular",nivel:"principiante",duracion_semanas:4,
         mesociclo:"Mesociclo 2 – Push Pull Legs + Torso – Principiante – 4 semanas",
@@ -765,10 +902,10 @@
       };
 
       var plan={
-        id:"p_demo1",nombre:"Plan de alimentación Santiago Guamán",
+        id:"p_plantilla1",nombre:"Plantilla: 1760 kcal",
         objetivo:"perdida_grasa",calorias_objetivo:1760,
         macros:{proteina:141,carbohidratos:175,grasas:60},
-        descripcion:"Santi, este plan está diseñado para disminuir grasa corporal manteniendo la masa muscular. 3 comidas principales con 5 opciones cada una.",
+        descripcion:"Plan de ejemplo para disminuir grasa corporal manteniendo la masa muscular. 3 comidas principales con 5 opciones cada una.",
         suplementos:[
           {id:"sup_creatina",nombre:"Creatina",instruccion:"En agua o té, sin azúcar",icono:"💊"},
           {id:"sup_magnesio",nombre:"Magnesio (Citrato)",instruccion:"Lo que indique el envase",icono:"🌙"}
@@ -798,117 +935,8 @@
         ]
       };
 
-      var alumno={
-        id:"a_demo1",codigo:"1111",nombre:"Santiago",apellido:"Guamán",edad:19,genero:"masculino",
-        objetivo:"perdida_grasa",nivel:"principiante",peso_inicial:65,peso_actual:65,altura:167,
-        fecha_inicio:"2026-05-01",rutina_id:"r_demo1",plan_alimentacion_id:"p_demo1",activo:true
-      };
-
-      self.saveRutina(rutina);
-      self.savePlan(plan);
-      self.saveAlumno(alumno);
-
-      // Peso inicial real — solo el de hoy, sin historial inventado
-      self.savePeso("a_demo1",{fecha:fechaHoy(),kg:65});
-
-      // Hábitos reales — sin checks históricos falsos
-      var habitos=[
-        {id:"h_1",nombre:"Tomar 2L de agua",icono:"agua",hora_sugerida:"08:00",racha:0,creado:fechaHoy()},
-        {id:"h_2",nombre:"Tomar creatina",icono:"default",hora_sugerida:"09:00",racha:0,creado:fechaHoy()},
-        {id:"h_3",nombre:"Ir al gimnasio",icono:"correr",hora_sugerida:"18:00",racha:0,creado:fechaHoy()},
-        {id:"h_4",nombre:"Movilidad post-entreno 10min",icono:"meditar",hora_sugerida:"19:30",racha:0,creado:fechaHoy()},
-        {id:"h_5",nombre:"Dormir mínimo 7 horas",icono:"dormir",hora_sugerida:"22:30",racha:0,creado:fechaHoy()}
-      ];
-      habitos.forEach(function(h){ self.saveHabito("a_demo1",h); });
-
-      self.saveGymInfo({
-        activo:true,
-        nombre:"Partner Gym EC",
-        tagline:"Entrena diferente. Crece en comunidad.",
-        logo_url:"",
-        sede:"Sede El Tejar",
-        direccion:"El Tejar, Quito, Ecuador",
-        maps_url:"https://maps.google.com/?q=Partner+Gym+EC+El+Tejar+Quito",
-        telefono:"+593999999999",
-        whatsapp:"+593999999999",
-        instagram:"partnergymec",
-        horarios_atencion:[
-          {dias:"Lunes a Viernes",apertura:"06:00",cierre:"21:00"},
-          {dias:"Sábado",apertura:"09:00",cierre:"12:00"}
-        ],
-        clases:[
-          // Lunes (dia:0)
-          {dia:0,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-          {dia:0,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:0,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:0,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-          {dia:0,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:0,hora:"19:15",nombre:"Funcional + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-          {dia:0,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          // Martes (dia:1)
-          {dia:1,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-          {dia:1,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:1,hora:"08:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-          {dia:1,hora:"08:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-          {dia:1,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-          {dia:1,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:1,hora:"19:15",nombre:"HYROX + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:10,tipo:"funcional"},
-          {dia:1,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          // Miércoles (dia:2)
-          {dia:2,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-          {dia:2,hora:"07:00",nombre:"Bailoterapia + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:2,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:2,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-          {dia:2,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-          {dia:2,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:2,hora:"19:15",nombre:"Funcional + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-          {dia:2,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          // Jueves (dia:3)
-          {dia:3,hora:"06:00",nombre:"HYROX",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:10,tipo:"funcional"},
-          {dia:3,hora:"07:00",nombre:"Bailoterapia + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:3,hora:"08:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-          {dia:3,hora:"08:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-          {dia:3,hora:"18:00",nombre:"Kick Boxing",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"combate"},
-          {dia:3,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:3,hora:"19:15",nombre:"Funcional + Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:12,tipo:"fuerza"},
-          {dia:3,hora:"20:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          // Viernes (dia:4)
-          {dia:4,hora:"06:00",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-          {dia:4,hora:"07:00",nombre:"Bailoterapia + Indoor Cycling",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:4,hora:"08:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:4,hora:"09:30",nombre:"Pilates",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"},
-          {dia:4,hora:"19:00",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:4,hora:"19:15",nombre:"Funcional",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"fuerza"},
-          // Sábado (dia:5)
-          {dia:5,hora:"09:00",nombre:"Spinning",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:5,hora:"09:30",nombre:"Bailoterapia",instructor:"",duracion_min:60,plazas_total:20,plazas_disponibles:15,tipo:"cardio"},
-          {dia:5,hora:"10:30",nombre:"Yoga",instructor:"",duracion_min:60,plazas_total:15,plazas_disponibles:10,tipo:"flexibilidad"}
-        ],
-        servicios:[
-          {icono:"pesas",nombre:"Sala de pesas"},
-          {icono:"spinning",nombre:"Spinning / Indoor Cycling"},
-          {icono:"yoga",nombre:"Yoga y Pilates"},
-          {icono:"cardio",nombre:"Bailoterapia"},
-          {icono:"cardio",nombre:"HYROX"},
-          {icono:"cardio",nombre:"Kick Boxing"},
-          {icono:"vestuarios",nombre:"Vestuarios"}
-        ],
-        galeria:[],videos_educativos:[],videos_recetas:[],
-        anuncios:[
-          {id:"anuncio_001",titulo:"¡Bienvenido a Partner Gym EC!",texto:"Entrenamos diferente. Cada clase, cada rep, te acerca a tu mejor versión. 💪",fecha:"2026-08-01",destacado:true}
-        ],
-        normas:[
-          "Trae siempre tu toalla personal.",
-          "Limpia el equipo después de usarlo.",
-          "Respeta los turnos en las máquinas.",
-          "No se permite comida en la sala de pesas.",
-          "Reserva tu clase con anticipación."
-        ],
-        cupones:[],
-        promociones:[],
-        referidos:{activo:true,premio_referidor:"1 semana gratis",premio_referido:"10% descuento",descripcion:"Comparte tu código con un amigo y los dos ganan."},
-        puntos_config:{activo:true,puntos_por_entreno:10,texto_canje:"Acumula puntos y canjéalos en recepción de Partner Gym."}
-      });
+      if(!self.getRutinas().length) self.saveRutina(rutina);
+      if(!self.getPlanes().length)  self.savePlan(plan);
     }
   };
 })();

@@ -1,477 +1,71 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Cuestionario de inicio — FitApp</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    body { font-family:'Inter',sans-serif; background:#0A0A0A; color:#FFF; min-height:100dvh; }
-    .container { max-width:430px; margin:0 auto; padding:0 20px; }
-    .step { display:none; min-height:100dvh; flex-direction:column; padding:56px 0 32px; }
-    .step.active { display:flex; animation:fadeIn 0.3s ease; }
-    @keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
-    .progress-bar { position:fixed; top:0; left:0; right:0; height:3px; background:rgba(255,255,255,0.08); z-index:100; }
-    .progress-fill { height:100%; background:linear-gradient(90deg,#A8BC00,#C8E000); transition:width 0.4s ease; }
-    h1 { font-size:26px; font-weight:800; letter-spacing:-0.5px; margin-bottom:8px; line-height:1.2; }
-    .subtitle { font-size:14px; color:rgba(255,255,255,0.5); margin-bottom:28px; line-height:1.5; }
-    .input-group { margin-bottom:14px; }
-    .input-label { font-size:12px; font-weight:600; color:rgba(255,255,255,0.4); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; display:block; }
-    input[type=text],input[type=number],input[type=tel],textarea {
-      width:100%; height:52px; background:#141414; border:1px solid rgba(255,255,255,0.08);
-      border-radius:12px; padding:0 16px; color:#FFF; font-size:16px; font-family:inherit;
-      outline:none; transition:border-color 0.2s; -webkit-appearance:none;
-    }
-    textarea { height:90px; padding:14px 16px; resize:none; line-height:1.5; }
-    input:focus,textarea:focus { border-color:rgba(200,224,0,0.5); }
-    .pills-group { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
-    .pill { height:40px; padding:0 16px; background:#141414; border:1.5px solid rgba(255,255,255,0.08); border-radius:50px; font-size:14px; font-weight:500; color:rgba(255,255,255,0.65); cursor:pointer; display:flex; align-items:center; white-space:nowrap; transition:all 0.15s; font-family:inherit; }
-    .pill.selected { background:rgba(200,224,0,0.12); border-color:#C8E000; color:#C8E000; }
-    .pill:active { transform:scale(0.95); }
-    .btn-next { width:100%; height:54px; background:#C8E000; color:#1C1C1E; border:none; border-radius:50px; font-size:16px; font-weight:700; font-family:inherit; cursor:pointer; margin-top:auto; box-shadow:0 4px 20px rgba(200,224,0,0.25); transition:transform 0.15s; }
-    .btn-next:active { transform:scale(0.97); }
-    .btn-back { background:none; border:none; color:rgba(255,255,255,0.4); font-size:14px; font-family:inherit; cursor:pointer; padding:10px 0 20px; align-self:flex-start; }
-    .step-counter { font-size:12px; color:rgba(255,255,255,0.3); margin-bottom:16px; font-weight:600; }
-    .checkbox-item { display:flex; align-items:flex-start; gap:12px; padding:16px 0; cursor:pointer; }
-    .checkbox-circle { width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,0.2); flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.2s; margin-top:1px; }
-    .checkbox-circle.checked { background:#C8E000; border-color:#C8E000; }
-    .success-screen { display:none; min-height:100dvh; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px 20px; }
-    .success-screen.active { display:flex; animation:fadeIn 0.4s ease; }
-    .row-2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<title>Tu diagnóstico — FitApp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:Inter,system-ui,sans-serif;background:#0A0A0A;color:#FFF;min-height:100dvh}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+#top{position:sticky;top:0;z-index:5;background:#0A0A0A;max-width:460px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:calc(env(safe-area-inset-top,0px) + 12px) 20px 10px}
+#atras{width:44px;height:44px;border-radius:50%;border:0;background:#1A1A1A;color:#FFF;font-size:20px;flex-shrink:0}
+#barra{flex:1;height:5px;border-radius:9px;background:#222;overflow:hidden}
+#fill{height:100%;width:0;border-radius:9px;background:#C8E000;transition:width .35s ease-out}
+main{max-width:460px;margin:0 auto;padding:18px 20px 0;min-height:calc(100dvh - 70px);display:flex;flex-direction:column}
+main.entra>*{animation:sube .3s ease-out both}
+@keyframes sube{from{opacity:0;transform:translateY(10px)}}
+h1{font-size:27px;font-weight:800;letter-spacing:-.6px;line-height:1.18;text-wrap:balance;margin-bottom:8px}
+h2{font-size:18px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px}
+p,.sub{font-size:15px;line-height:1.5;color:#A6A6A6}
+.sub{margin-bottom:22px}
+b,strong{color:#FFF}
+.lima{color:#C8E000}
+.op{width:100%;min-height:56px;margin-bottom:10px;padding:14px 18px;text-align:left;background:#161616;color:#FFF;border:1.5px solid #262626;border-radius:16px;font-size:16px;font-weight:600;transition:transform .12s,border-color .15s,background .15s}
+.op:active{transform:scale(.98)}
+.op.si{border-color:#C8E000;background:#1D2006}
+.pie{position:sticky;bottom:0;margin-top:auto;padding:18px 0 calc(env(safe-area-inset-bottom,0px) + 18px);background:linear-gradient(transparent,#0A0A0A 28%)}
+.btn{display:block;width:100%;min-height:56px;border:0;border-radius:50px;background:#C8E000;color:#141414;font-size:17px;font-weight:800;text-align:center;transition:transform .12s,opacity .15s}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.35}
+.btn.gris{background:none;color:#A6A6A6;font-size:15px;font-weight:600;min-height:46px}
+.dato{padding:16px 0 20px;border-bottom:1px solid #1E1E1E}
+.dato label{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:#A6A6A6}
+.dato output{font-size:30px;font-weight:800;color:#FFF;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;margin-top:8px;accent-color:#C8E000}
+input[type=text],input[type=tel]{width:100%;height:56px;margin-bottom:12px;padding:0 18px;background:#161616;border:1.5px solid #333;border-radius:16px;color:#FFF;font:500 16px Inter,sans-serif}
+:focus-visible{outline:2px solid #C8E000;outline-offset:2px}
+.panel{background:#141414;border-radius:20px;padding:20px;margin-bottom:14px}
+.sem{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;align-items:end;height:150px;margin:20px 0 8px}
+.sem i{display:block;border-radius:8px;background:#2B2B2B}
+.sem i.x{background:#FF9F0A}
+.ejes{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;font-size:12px;color:#8A8A8A;text-align:center}
+.grande{font-size:52px;font-weight:800;letter-spacing:-2px;line-height:1;font-variant-numeric:tabular-nums}
+.crono{font-size:96px;font-weight:800;letter-spacing:-4px;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.aro{position:relative;width:min(240px,64vw);margin:26px auto}.aro svg{width:100%;display:block;transform:rotate(-90deg)}.aro circle{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .2s linear}.aro .crono{position:absolute;inset:0;display:grid;place-items:center}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nums div span{display:block;font-size:13px;color:#A6A6A6;margin-top:4px}
+.fila{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #242424;font-size:15px}
+.fila span:last-child{color:#C8E000;font-weight:700;white-space:nowrap}
+.aviso{background:#2A1D06;color:#FFD08A;border-radius:16px;padding:16px;margin-bottom:14px;font-size:15px;line-height:1.5}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:#A6A6A6;margin:6px 0 16px;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:#C8E000;flex-shrink:0}
+details{font-size:14px;color:#A6A6A6;margin-bottom:14px;line-height:1.55}
+summary{cursor:pointer;padding:10px 0;font-weight:600}
+#err{color:#FF8A80;font-size:14px;min-height:20px;margin-bottom:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
+<div id="top"><button id="atras" aria-label="Atrás">←</button><div id="barra" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div></div>
+<main id="m"></main>
 
-<div class="progress-bar"><div class="progress-fill" id="progress" style="width:5%"></div></div>
-
-<!-- PASO 1 -->
-<div class="step active" id="step-1">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <div class="step-counter">PREGUNTA 1 DE 20</div>
-    <div style="font-size:13px;font-weight:600;color:#C8E000;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;" id="coach-greeting">Bienvenido</div>
-    <h1>¿Cuál es tu nombre completo?</h1>
-    <p class="subtitle">Así te conoceremos en la app y tu coach sabrá quién eres.</p>
-    <div class="input-group">
-      <input type="text" id="q1-nombre" placeholder="Nombre y apellido" autofocus>
-    </div>
-    <button class="btn-next" onclick="irPaso(2)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 2 -->
-<div class="step" id="step-2">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(1)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 2 DE 20</div>
-    <h1>¿Cuántos años tienes?</h1>
-    <p class="subtitle">Nos ayuda a calibrar la intensidad de tu plan.</p>
-    <div class="input-group">
-      <input type="number" id="q2-edad" placeholder="25" min="14" max="80">
-    </div>
-    <button class="btn-next" onclick="irPaso(3)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 3 -->
-<div class="step" id="step-3">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(2)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 3 DE 20</div>
-    <h1>¿Cuál es tu número de WhatsApp?</h1>
-    <p class="subtitle">Tu coach lo usará para el seguimiento diario.</p>
-    <div class="input-group">
-      <input type="tel" id="q3-whatsapp" placeholder="099 123 4567">
-    </div>
-    <button class="btn-next" onclick="irPaso(4)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 4 -->
-<div class="step" id="step-4">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(3)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 4 DE 20</div>
-    <h1>Tu peso y altura actual</h1>
-    <p class="subtitle">Es el punto de partida para medir tu progreso.</p>
-    <div class="row-2">
-      <div class="input-group">
-        <label class="input-label">Peso (kg)</label>
-        <input type="number" id="q4-peso" placeholder="70" step="0.1">
-      </div>
-      <div class="input-group">
-        <label class="input-label">Altura (cm)</label>
-        <input type="number" id="q4-altura" placeholder="170">
-      </div>
-    </div>
-    <button class="btn-next" onclick="irPaso(5)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 5 -->
-<div class="step" id="step-5">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(4)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 5 DE 20</div>
-    <h1>¿Qué quieres lograr?</h1>
-    <p class="subtitle">Puedes elegir más de una opción.</p>
-    <div class="pills-group" id="q5-objetivos">
-      <button class="pill" onclick="togglePill(this,'q5')">Perder grasa</button>
-      <button class="pill" onclick="togglePill(this,'q5')">Ganar músculo</button>
-      <button class="pill" onclick="togglePill(this,'q5')">Definirme</button>
-      <button class="pill" onclick="togglePill(this,'q5')">Mejorar salud</button>
-      <button class="pill" onclick="togglePill(this,'q5')">Más energía</button>
-      <button class="pill" onclick="togglePill(this,'q5')">Rendimiento deportivo</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(6)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 6 -->
-<div class="step" id="step-6">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(5)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 6 DE 20</div>
-    <h1>¿En cuánto tiempo te gustaría verlo?</h1>
-    <p class="subtitle">Para ajustar el ritmo de tu plan.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q6')">1–3 meses</button>
-      <button class="pill" onclick="togglePill(this,'q6')">3–6 meses</button>
-      <button class="pill" onclick="togglePill(this,'q6')">6–12 meses</button>
-      <button class="pill" onclick="togglePill(this,'q6')">Sin prisa, quiero hacerlo bien</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(7)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 7 -->
-<div class="step" id="step-7">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(6)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 7 DE 20</div>
-    <h1>¿Has tenido coach o entrenador antes?</h1>
-    <p class="subtitle">Sin juicios, solo queremos conocer tu camino.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q7')">Sí</button>
-      <button class="pill" onclick="togglePill(this,'q7')">No, primera vez</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(8)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 8 -->
-<div class="step" id="step-8">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(7)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 8 DE 20</div>
-    <h1>¿Qué funcionó y qué no?</h1>
-    <p class="subtitle">Si nunca has tenido coach, puedes dejarlo en blanco.</p>
-    <div class="input-group">
-      <textarea id="q8-experiencia" placeholder="Cuéntanos brevemente..."></textarea>
-    </div>
-    <button class="btn-next" onclick="irPaso(9)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 9 -->
-<div class="step" id="step-9">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(8)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 9 DE 20</div>
-    <h1>¿Cuántos días entrenas actualmente?</h1>
-    <p class="subtitle">Tu nivel de partida real, sin presión.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q9')">0 días</button>
-      <button class="pill" onclick="togglePill(this,'q9')">1–2 días</button>
-      <button class="pill" onclick="togglePill(this,'q9')">3–4 días</button>
-      <button class="pill" onclick="togglePill(this,'q9')">5 o más días</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(10)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 10 -->
-<div class="step" id="step-10">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(9)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 10 DE 20</div>
-    <h1>¿Qué tipo de entrenamiento haces o has hecho?</h1>
-    <p class="subtitle">Puedes elegir varios.</p>
-    <div class="pills-group" id="q10-tipos">
-      <button class="pill" onclick="togglePill(this,'q10')">Pesas</button>
-      <button class="pill" onclick="togglePill(this,'q10')">Cardio</button>
-      <button class="pill" onclick="togglePill(this,'q10')">CrossFit</button>
-      <button class="pill" onclick="togglePill(this,'q10')">Yoga/Pilates</button>
-      <button class="pill" onclick="togglePill(this,'q10')">Deportes</button>
-      <button class="pill" onclick="togglePill(this,'q10')">Ninguno todavía</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(11)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 11 -->
-<div class="step" id="step-11">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(10)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 11 DE 20</div>
-    <h1>¿Tienes alguna lesión actual o pasada?</h1>
-    <p class="subtitle">Esto es clave para que tu rutina sea segura.</p>
-    <div class="pills-group" id="q11-lesiones">
-      <button class="pill" onclick="togglePill(this,'q11')">Rodilla</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Espalda baja</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Hombro</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Cuello</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Muñeca/codo</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Tobillo</button>
-      <button class="pill" onclick="togglePill(this,'q11')">Ninguna</button>
-    </div>
-    <div class="input-group">
-      <textarea id="q11-detalle" placeholder="Detalla brevemente si elegiste alguna lesión (opcional)"></textarea>
-    </div>
-    <button class="btn-next" onclick="irPaso(12)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 12 -->
-<div class="step" id="step-12">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(11)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 12 DE 20</div>
-    <h1>¿Tienes acceso a gimnasio?</h1>
-    <p class="subtitle">Para adaptar los ejercicios al equipo disponible.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q12')">Sí, siempre</button>
-      <button class="pill" onclick="togglePill(this,'q12')">A veces</button>
-      <button class="pill" onclick="togglePill(this,'q12')">Entreno en casa</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(13)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 13 -->
-<div class="step" id="step-13">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(12)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 13 DE 20</div>
-    <h1>¿Tienes alergias o intolerancias alimentarias?</h1>
-    <p class="subtitle">Para que tu plan de comidas sea 100% seguro.</p>
-    <div class="pills-group" id="q13-alergias">
-      <button class="pill" onclick="togglePill(this,'q13')">Gluten</button>
-      <button class="pill" onclick="togglePill(this,'q13')">Lácteos</button>
-      <button class="pill" onclick="togglePill(this,'q13')">Mariscos</button>
-      <button class="pill" onclick="togglePill(this,'q13')">Nueces</button>
-      <button class="pill" onclick="togglePill(this,'q13')">Huevo</button>
-      <button class="pill" onclick="togglePill(this,'q13')">Ninguna</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(14)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 14 -->
-<div class="step" id="step-14">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(13)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 14 DE 20</div>
-    <h1>¿Tienes alguna condición médica?</h1>
-    <p class="subtitle">Esto es confidencial y solo lo verá tu coach.</p>
-    <div class="pills-group" id="q14-condiciones">
-      <button class="pill" onclick="togglePill(this,'q14')">Diabetes</button>
-      <button class="pill" onclick="togglePill(this,'q14')">Hipertensión</button>
-      <button class="pill" onclick="togglePill(this,'q14')">Hipotiroidismo</button>
-      <button class="pill" onclick="togglePill(this,'q14')">Asma</button>
-      <button class="pill" onclick="togglePill(this,'q14')">Ninguna</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(15)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 15 -->
-<div class="step" id="step-15">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(14)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 15 DE 20</div>
-    <h1>¿Tomas alguna medicación actualmente?</h1>
-    <p class="subtitle">Algunos medicamentos afectan el rendimiento o el apetito.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q15')">No</button>
-      <button class="pill" onclick="togglePill(this,'q15')">Sí</button>
-    </div>
-    <div class="input-group">
-      <input type="text" id="q15-cual" placeholder="¿Cuál? (opcional)">
-    </div>
-    <button class="btn-next" onclick="irPaso(16)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 16 -->
-<div class="step" id="step-16">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(15)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 16 DE 20</div>
-    <h1>¿Qué alimentos no te gustan o no puedes comer?</h1>
-    <p class="subtitle">Así diseñamos un plan que sí vas a poder seguir.</p>
-    <div class="input-group">
-      <textarea id="q16-no-gusta" placeholder="Ej: hígado, brócoli, pescado..."></textarea>
-    </div>
-    <button class="btn-next" onclick="irPaso(17)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 17 -->
-<div class="step" id="step-17">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(16)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 17 DE 20</div>
-    <h1>¿A qué hora prefieres entrenar?</h1>
-    <p class="subtitle">Para programar tus sesiones en el horario ideal.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q17')">Mañana (6–10h)</button>
-      <button class="pill" onclick="togglePill(this,'q17')">Mediodía (11–14h)</button>
-      <button class="pill" onclick="togglePill(this,'q17')">Tarde (15–18h)</button>
-      <button class="pill" onclick="togglePill(this,'q17')">Noche (19–22h)</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(18)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 18 -->
-<div class="step" id="step-18">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(17)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 18 DE 20</div>
-    <h1>¿Cuánta agua tomas al día?</h1>
-    <p class="subtitle">La hidratación afecta directamente tu rendimiento.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q18')">Menos de 1 litro</button>
-      <button class="pill" onclick="togglePill(this,'q18')">1–2 litros</button>
-      <button class="pill" onclick="togglePill(this,'q18')">Más de 2 litros</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(19)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 19 -->
-<div class="step" id="step-19">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(18)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 19 DE 20</div>
-    <h1>¿Cada cuánto quieres revisar tu progreso?</h1>
-    <p class="subtitle">Define la frecuencia de seguimiento con tu coach.</p>
-    <div class="pills-group">
-      <button class="pill" onclick="togglePill(this,'q19')">Cada semana</button>
-      <button class="pill" onclick="togglePill(this,'q19')">Cada 2 semanas</button>
-      <button class="pill" onclick="togglePill(this,'q19')">Cada mes</button>
-    </div>
-    <button class="btn-next" onclick="irPaso(20)">Continuar →</button>
-  </div>
-</div>
-
-<!-- PASO 20 -->
-<div class="step" id="step-20">
-  <div class="container" style="display:flex;flex-direction:column;flex:1;">
-    <button class="btn-back" onclick="irPaso(19)">← Atrás</button>
-    <div class="step-counter">PREGUNTA 20 DE 20 · ÚLTIMA</div>
-    <h1>¿Algo más que tu coach deba saber?</h1>
-    <p class="subtitle">Cuéntanos lo que creas importante.</p>
-    <div class="input-group">
-      <textarea id="q20-nota" placeholder="Escribe aquí cualquier detalle adicional..."></textarea>
-    </div>
-    <div class="checkbox-item" onclick="toggleTerminos()">
-      <div class="checkbox-circle" id="check-terminos">
-        <svg id="check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round" style="display:none;"><path d="M20 6L9 17l-5-5"/></svg>
-      </div>
-      <span style="font-size:13px;color:rgba(255,255,255,0.6);line-height:1.4;">Confirmo que esta información es verídica y entiendo que mi coach la usará para diseñar mi plan personalizado.</span>
-    </div>
-    <button class="btn-next" id="btn-enviar" onclick="enviarFormulario()" style="opacity:0.5;" disabled>Enviar mis respuestas →</button>
-  </div>
-</div>
-
-<!-- ÉXITO -->
-<div class="success-screen" id="success">
-  <div class="container">
-    <div style="font-size:60px;margin-bottom:20px;">🎉</div>
-    <h1 style="margin-bottom:12px;">¡Perfecto, <span id="nombre-success"></span>!</h1>
-    <p style="font-size:15px;color:rgba(255,255,255,0.55);line-height:1.6;margin-bottom:28px;">
-      Tu coach ya tiene toda tu información. En menos de 24 horas tendrás tu rutina y plan de alimentación listos en la app.
-    </p>
-    <button onclick="enviarPorWhatsApp()" style="width:100%;height:54px;background:#25D366;color:#FFF;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;">
-      📱 Confirmar por WhatsApp
-    </button>
-  </div>
-</div>
-
-<script>
-(function() {
-  'use strict';
-  var params = new URLSearchParams(window.location.search);
-  var coachNombre = params.get('coach') || 'tu coach';
-  var coachWA = params.get('wa') || '';
-  document.getElementById('coach-greeting').textContent = 'Cuestionario de ' + coachNombre;
-
-  var _datos = {};
-  var _terminos = false;
-  var TOTAL_PASOS = 20;
-  var MULTI_GRUPOS = ['q5-objetivos','q10-tipos','q11-lesiones','q13-alergias','q14-condiciones'];
-
-  window.irPaso = function(paso) {
-    document.querySelectorAll('.step').forEach(function(s) { s.classList.remove('active'); });
-    var el = document.getElementById('step-' + paso);
-    if (el) el.classList.add('active');
-    document.getElementById('progress').style.width = ((paso / TOTAL_PASOS) * 100) + '%';
-    window.scrollTo(0, 0);
-  };
-
-  window.togglePill = function(btn, grupo) {
-    var grupoEl = btn.closest('.pills-group');
-    var isMulti = grupoEl && MULTI_GRUPOS.indexOf(grupoEl.id) !== -1;
-    if (!isMulti) grupoEl.querySelectorAll('.pill').forEach(function(p) { p.classList.remove('selected'); });
-    btn.classList.toggle('selected');
-    var sel = [];
-    grupoEl.querySelectorAll('.pill.selected').forEach(function(p) { sel.push(p.textContent.trim()); });
-    _datos[grupo] = isMulti ? sel : sel[0];
-  };
-
-  window.toggleTerminos = function() {
-    _terminos = !_terminos;
-    var c = document.getElementById('check-terminos');
-    var i = document.getElementById('check-icon');
-    var b = document.getElementById('btn-enviar');
-    c.classList.toggle('checked', _terminos);
-    i.style.display = _terminos ? 'block' : 'none';
-    b.disabled = !_terminos;
-    b.style.opacity = _terminos ? '1' : '0.5';
-  };
-
-  window.enviarFormulario = function() {
-    if (!_terminos) return;
-    ['q1-nombre','q2-edad','q3-whatsapp','q4-peso','q4-altura','q8-experiencia','q11-detalle','q15-cual','q16-no-gusta','q20-nota'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) _datos[id] = el.value;
-    });
-    var intake = { id: 'intake_' + Date.now(), fecha: new Date().toISOString().split('T')[0], coach: coachNombre, datos: _datos };
-    var intakes = JSON.parse(localStorage.getItem('fitapp_intakes') || '[]');
-    intakes.push(intake);
-    localStorage.setItem('fitapp_intakes', JSON.stringify(intakes));
-    document.querySelectorAll('.step').forEach(function(s) { s.classList.remove('active'); });
-    document.getElementById('success').classList.add('active');
-    document.getElementById('nombre-success').textContent = (_datos['q1-nombre'] || '').split(' ')[0];
-    window._datosFinales = _datos;
-  };
-
-  window.enviarPorWhatsApp = function() {
-    var d = window._datosFinales || {};
-    var arr = function(v) { return Array.isArray(v) ? v.join(', ') : (v || '-'); };
-    var texto = '🏋️ *Cuestionario de inicio — FitApp*\n\n' +
-      '*Datos personales*\n• Nombre: ' + (d['q1-nombre']||'-') + '\n• Edad: ' + (d['q2-edad']||'-') + '\n• WhatsApp: ' + (d['q3-whatsapp']||'-') + '\n• Peso/Altura: ' + (d['q4-peso']||'-') + 'kg / ' + (d['q4-altura']||'-') + 'cm\n\n' +
-      '*Objetivo*\n• Quiere lograr: ' + arr(d.q5) + '\n• Tiempo: ' + (d.q6||'-') + '\n• Coach antes: ' + (d.q7||'-') + '\n• Experiencia: ' + (d['q8-experiencia']||'-') + '\n\n' +
-      '*Estado físico*\n• Días entreno: ' + (d.q9||'-') + '\n• Tipo entreno: ' + arr(d.q10) + '\n• Lesiones: ' + arr(d.q11) + ' ' + (d['q11-detalle']||'') + '\n• Acceso gym: ' + (d.q12||'-') + '\n\n' +
-      '*Salud y alimentación*\n• Alergias: ' + arr(d.q13) + '\n• Condición médica: ' + arr(d.q14) + '\n• Medicación: ' + (d.q15||'-') + ' ' + (d['q15-cual']||'') + '\n• No le gusta: ' + (d['q16-no-gusta']||'-') + '\n\n' +
-      '*Preferencias*\n• Horario: ' + (d.q17||'-') + '\n• Agua/día: ' + (d.q18||'-') + '\n• Revisión: ' + (d.q19||'-') + '\n• Nota: ' + (d['q20-nota']||'-') + '\n\n' +
-      '_Enviado desde FitApp ✅_';
-    window.open('https://wa.me/' + (coachWA || '593999999999') + '?text=' + encodeURIComponent(texto), '_blank');
-  };
-})();
-</script>
+<script src="js/config.js?v=20261229g"></script>
+<script src="js/db.js?v=20261229g"></script>
+<script src="js/grafica.js?v=20261229g"></script>
+<script src="js/diagnostico.js?v=20261229g"></script>
 </body>
 </html>

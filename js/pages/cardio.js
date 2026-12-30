@@ -4,11 +4,6 @@
 (function(){
   "use strict";
 
-  // Agregar página al router
-  if(typeof window.ALUMNO_ID !== "undefined"){
-    var alumnoJs = document.querySelector("script[src*='alumno.js']");
-  }
-
   var _cardio = { activo:false, pasos:0, pasosBase:0, umbral:11, ultimoPaso:0, inicio:null, interval:null };
 
   function fechaKey(){
@@ -50,7 +45,8 @@
 
   function renderResumenUltimos7(){
     var alumnoId = window.db.getAlumnoActual();
-    var html = '<div style="display:flex;gap:8px;overflow-x:auto;padding:0 20px 4px;scrollbar-width:none;">';
+    var meta = window.db.metaDe(alumnoId, "pasos");
+    var html = '<div style="display:flex;gap:8px;justify-content:space-between;padding:0 20px 4px;scrollbar-width:none;">';
     for(var i=6; i>=0; i--){
       var d = new Date(); d.setDate(d.getDate()-i);
       var k = d.getFullYear()+""+_pad(d.getMonth()+1)+""+_pad(d.getDate());
@@ -60,7 +56,7 @@
       var pasos = (prog && prog.pasos > 0) ? prog.pasos : (function(){
         try { var dt=JSON.parse(localStorage.getItem("fitapp_pasos_"+alumnoId+"_"+k)||"null"); return dt?(dt.pasos||0):0; } catch(e){ return 0; }
       })();
-      var pct = Math.min(100, Math.round(pasos/10000*100));
+      var pct = Math.min(100, Math.round(pasos/meta*100));
       var dias = ["D","L","M","X","J","V","S"];
       var esHoy = i===0;
       html += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;width:36px;">' +
@@ -76,28 +72,26 @@
   }
 
   window.init_cardio = function(){
+    if(_cardio.activo) _detenerContador(true); // venía de otra pantalla: guarda lo contado
     var header = document.getElementById("app-header");
     if(header){
       header.innerHTML =
-        "<div class='ah-top'><div id='cardio-back' style='cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:14px;touch-action:manipulation;'>" +
-          "<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M15 18l-6-6 6-6'/></svg>Más" +
-        "</div><div class='ah-icons'></div></div>" +
+        "<div class='ah-top'><div></div><div class='ah-icons'></div></div>" +
         "<div class='ah-subtitle'>Actividad</div>" +
         "<div class='ah-title'>Cardio y Pasos</div>";
-      var cbBack = document.getElementById("cardio-back");
-      if(cbBack) cbBack.addEventListener("click", function(){ window.irAPagina("mas"); });
     }
 
     var pasosHoy = getPasosHoy();
-    var pctObj = Math.min(100, Math.round(pasosHoy/10000*100));
+    var meta = window.db.metaDe(window.db.getAlumnoActual(), "pasos");
+    var pctObj = Math.min(100, Math.round(pasosHoy/meta*100));
 
-    var html = '<div style="padding:4px 0 calc(env(safe-area-inset-bottom,0px)+80px);">';
+    var html = '<div style="padding:4px 0 calc(env(safe-area-inset-bottom,0px) + 80px);">';
 
     // Resumen hoy
     html += '<div style="margin:0 20px 16px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:24px;text-align:center;box-shadow:var(--shadow-card);">' +
       '<div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">👟 Pasos hoy</div>' +
-      '<div id="pasos-hoy-display" style="font-size:52px;font-weight:900;color:#C8E000;letter-spacing:-2px;line-height:1;">' + pasosHoy + '</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Meta: 10,000 pasos · ' + pctObj + '%</div>' +
+      '<div id="pasos-hoy-display" style="font-size:52px;font-weight:900;color:var(--accent-text);letter-spacing:-2px;line-height:1;">' + pasosHoy.toLocaleString("es") + '</div>' +
+      '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Meta: ' + meta.toLocaleString("es") + ' pasos · ' + pctObj + '%</div>' +
       '<div style="background:var(--surface3);border-radius:99px;height:8px;margin:14px 0 0;overflow:hidden;">' +
         '<div style="width:'+pctObj+'%;height:100%;background:#C8E000;border-radius:99px;transition:width .6s;"></div>' +
       '</div>' +
@@ -122,24 +116,27 @@
 
     // Contador en vivo con sensor real del teléfono
     html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin:0 20px 12px;">' +
-      '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">⚡ Contador en tiempo real</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Usa el acelerómetro de tu móvil · Llévalo en el bolsillo</div>' +
+      '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">Contar mientras camino</div>' +
+      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Deja esta pantalla abierta y encendida mientras caminas. Es un conteo aproximado.</div>' +
       '<div style="text-align:center;padding:16px 0;">' +
-        '<div id="pasos-vivo-numero" style="font-size:52px;font-weight:900;color:#C8E000;letter-spacing:-2px;line-height:1;">0</div>' +
+        '<div id="pasos-vivo-numero" style="font-size:52px;font-weight:900;color:var(--accent-text);letter-spacing:-2px;line-height:1;">0</div>' +
         '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">pasos en esta sesión</div>' +
       '</div>' +
       '<button id="btn-toggle-cardio" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation;">▶ Iniciar conteo</button>' +
-      '<div id="sensor-info" style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:10px;">En iPhone pedirá permiso de movimiento · En Android funciona automáticamente</div>' +
+      '<div id="sensor-info" style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:10px;">En iPhone te pedirá permiso de movimiento.</div>' +
     '</div>';
 
     html += '</div>';
     document.getElementById("page-cardio").innerHTML = html;
 
     document.getElementById("btn-guardar-pasos").addEventListener("click", function(){
-      var v = parseInt(document.getElementById("pasos-input").value)||0;
+      var v = parseInt(document.getElementById("pasos-input").value, 10);
+      if(!(v > 0 && v <= 100000)){ window.mostrarToast("Escribe un número de pasos válido"); return; }
+      if(_cardio.activo) _detenerContador(true);
       guardarPasos(v, "manual");
-      document.getElementById("pasos-hoy-display").textContent = v;
-      window.mostrarToast && window.mostrarToast("✓ " + v + " pasos registrados");
+      window.mostrarToast(v.toLocaleString("es") + " pasos registrados");
+      window.mostrarMedallasNuevas(window.db.checkMedallas(window.db.getAlumnoActual()));
+      window.init_cardio();
     });
 
     document.getElementById("btn-toggle-cardio").addEventListener("click", function(){
@@ -193,17 +190,18 @@
     }
   }
 
-  function _detenerContador(){
+  function _detenerContador(callado){
     _cardio.activo = false;
     window.removeEventListener("devicemotion", _handleMotion);
     var btn = document.getElementById("btn-toggle-cardio");
     if(btn){ btn.textContent = "▶ Iniciar conteo"; btn.style.background = "#C8E000"; btn.style.color = "#1C1C1E"; }
     var durMin = Math.round((Date.now()-(_cardio.inicio||Date.now()))/60000);
     var total = _cardio.pasosBase + _cardio.pasos;
-    guardarPasos(total, "sensor");
+    if(_cardio.pasos > 0) guardarPasos(total, "sensor");
+    if(callado) return;
     var display = document.getElementById("pasos-hoy-display");
     if(display) display.textContent = total.toLocaleString("es");
-    window.mostrarToast && window.mostrarToast("✓ " + _cardio.pasos + " pasos en " + durMin + " min guardados");
+    window.mostrarToast(_cardio.pasos > 0 ? _cardio.pasos + " pasos en " + durMin + " min guardados" : "No se detectaron pasos. ¿Tu teléfono tiene sensor de movimiento?");
     if(navigator.vibrate) navigator.vibrate([100,50,100]);
   }
 })();

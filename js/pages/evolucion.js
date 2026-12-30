@@ -11,108 +11,33 @@
   function displayToKg(v){ return getUnit() === "lbs" ? Math.round(v / 2.20462 * 10) / 10 : parseFloat(v); }
   function unitLabel(){ return getUnit() === "lbs" ? "lbs" : "kg"; }
 
-  // ── GRÁFICA PESO (trading style) ────────────────────────
-  function renderGraficaTradingPeso(containerId, pesos){
-    var container = document.getElementById(containerId);
-    if(!container) return;
-    if(pesos.length < 2){
-      container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);font-size:13px;">Registra tu peso para ver la gráfica</div>';
-      return;
-    }
-    var W = container.offsetWidth || 340;
-    var H = 180;
-    var PAD = { top:16, right:16, bottom:36, left:52 };
-    var vals = pesos.map(function(p){ return kgToDisplay(parseFloat(p.kg)); });
-    var minV = Math.min.apply(null, vals) - 1;
-    var maxV = Math.max.apply(null, vals) + 1;
-    var rX = function(i){ return PAD.left + (i / (pesos.length - 1)) * (W - PAD.left - PAD.right); };
-    var rY = function(v){ return PAD.top + (1 - (v - minV) / (maxV - minV)) * (H - PAD.top - PAD.bottom); };
-
-    var grid = "";
-    for(var g = 0; g <= 4; g++){
-      var yv = minV + (g / 4) * (maxV - minV);
-      var yp = rY(yv);
-      grid += '<line x1="' + PAD.left + '" y1="' + yp.toFixed(1) + '" x2="' + (W - PAD.right) + '" y2="' + yp.toFixed(1) + '" stroke="rgba(0,0,0,0.07)" stroke-width="1"/>';
-      grid += '<text x="' + (PAD.left - 6) + '" y="' + (yp + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="var(--text-muted)" font-family="Inter,sans-serif">' + yv.toFixed(1) + '</text>';
-    }
-
-    var area = "M " + rX(0).toFixed(1) + " " + H;
-    pesos.forEach(function(p, i){ area += " L " + rX(i).toFixed(1) + " " + rY(kgToDisplay(p.kg)).toFixed(1); });
-    area += " L " + rX(pesos.length - 1).toFixed(1) + " " + H + " Z";
-
-    var line = pesos.map(function(p, i){
-      return (i === 0 ? "M" : "L") + " " + rX(i).toFixed(1) + " " + rY(kgToDisplay(p.kg)).toFixed(1);
-    }).join(" ");
-
-    var puntos = "", labels = "";
-    var step = Math.ceil(pesos.length / 5);
-    pesos.forEach(function(p, i){
-      var cx = rX(i).toFixed(1), cy = rY(kgToDisplay(p.kg)).toFixed(1);
-      puntos += '<circle class="gpeso-dot" cx="' + cx + '" cy="' + cy + '" r="5" fill="#C8E000" stroke="var(--surface)" stroke-width="2" data-kg="' + p.kg + '" data-fecha="' + p.fecha + '" style="cursor:pointer;"/>';
-      if(i % step === 0 || i === pesos.length - 1){
-        var f = p.fecha.split("-");
-        labels += '<text x="' + cx + '" y="' + (H - 4) + '" text-anchor="middle" font-size="10" fill="var(--text-muted)" font-family="Inter,sans-serif">' + f[2] + "/" + f[1] + '</text>';
-      }
-    });
-
-    container.innerHTML =
-      '<div style="position:relative;">' +
-      '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
-        '<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0%" stop-color="#C8E000" stop-opacity="0.18"/>' +
-          '<stop offset="100%" stop-color="#C8E000" stop-opacity="0"/>' +
-        '</linearGradient></defs>' +
-        grid +
-        '<path d="' + area + '" fill="url(#pg)"/>' +
-        '<path d="' + line + '" fill="none" stroke="#C8E000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-        puntos + labels +
-      '</svg>' +
-      '<div id="gpeso-tooltip" style="display:none;position:absolute;background:var(--surface2);border:1px solid rgba(200,224,0,0.35);border-radius:10px;padding:8px 14px;pointer-events:none;z-index:10;">' +
-        '<div id="gpeso-tt-kg" style="font-size:18px;font-weight:800;color:var(--accent);"></div>' +
-        '<div id="gpeso-tt-fecha" style="font-size:11px;color:var(--text-muted);margin-top:2px;"></div>' +
-      '</div>' +
-      '</div>';
-
-    container.querySelectorAll(".gpeso-dot").forEach(function(dot){
-      dot.addEventListener("click", function(e){
-        var tt = document.getElementById("gpeso-tooltip");
-        var cx = parseFloat(dot.getAttribute("cx"));
-        var cy = parseFloat(dot.getAttribute("cy"));
-        var kgVal = kgToDisplay(parseFloat(dot.getAttribute("data-kg")));
-        document.getElementById("gpeso-tt-kg").textContent = kgVal + " " + unitLabel();
-        var f = dot.getAttribute("data-fecha").split("-");
-        document.getElementById("gpeso-tt-fecha").textContent = f[2] + "/" + f[1] + "/" + f[0];
-        var left = Math.max(0, cx - 50);
-        tt.style.left = left + "px";
-        tt.style.top = (cy - 68) + "px";
-        tt.style.display = "block";
-        e.stopPropagation();
-      });
-    });
-    document.addEventListener("click", function(){ var tt = document.getElementById("gpeso-tooltip"); if(tt) tt.style.display = "none"; });
-  }
+  // Las series sin marcar no cuentan (los registros viejos no traían la marca)
+  function seriesHechas(ej){ return (Array.isArray(ej.series) ? ej.series : []).filter(function(s){ return s.done !== false; }); }
 
   // ── PROGRESIÓN SEMANAL (4 semanas de entrenos + volumen) ─
   function renderSemanas(alumnoId, registros){
-    var hoy = new Date();
-    var semanas = [];
+    // Semanas de calendario, de lunes a domingo
+    var hoyKey = window.db.fechaHoy(), lunes = new Date(), semanas = [];
+    lunes.setHours(12,0,0,0);
+    lunes.setDate(lunes.getDate() - (lunes.getDay() + 6) % 7);
     for(var w = 3; w >= 0; w--){
       var dias = [];
       for(var d = 0; d < 7; d++){
-        var fecha = new Date(hoy);
-        fecha.setDate(hoy.getDate() - (w * 7) - (6 - d));
-        var key = fecha.toISOString().split("T")[0];
-        var reg = registros.find(function(r){ return r.fecha === key; });
+        var fecha = new Date(lunes);
+        fecha.setDate(lunes.getDate() - w*7 + d);
+        var key = window.db.fechaDe(fecha);
+        var regs = registros.filter(function(r){ return r.fecha === key; });
         var volumen = 0;
-        if(reg && Array.isArray(reg.ejercicios)){
-          reg.ejercicios.forEach(function(ej){
-            if(Array.isArray(ej.series)) ej.series.forEach(function(s){ volumen += (s.kg || 0) * (s.reps || 0); });
+        regs.forEach(function(reg){
+          (Array.isArray(reg.ejercicios) ? reg.ejercicios : []).forEach(function(ej){
+            seriesHechas(ej).forEach(function(s){ volumen += (parseFloat(s.kg) || 0) * (parseInt(s.reps,10) || 0); });
           });
-        }
-        dias.push({ key:key, hecho:!!reg, volumen:volumen, esHoy: key === hoy.toISOString().split("T")[0] });
+        });
+        dias.push({ num:regs.length, volumen:volumen, esHoy:key === hoyKey });
       }
-      var totalVol = dias.reduce(function(s, d){ return s + d.volumen; }, 0);
-      semanas.push({ dias:dias, totalVol:totalVol, numEntrenos:dias.filter(function(d){ return d.hecho; }).length });
+      semanas.push({ dias:dias,
+        totalVol:dias.reduce(function(s, d){ return s + d.volumen; }, 0),
+        numEntrenos:dias.reduce(function(s, d){ return s + d.num; }, 0) });
     }
 
     var DIAS_L = ["L","M","X","J","V","S","D"];
@@ -120,7 +45,7 @@
 
     var html = "<div style='padding:0 20px 20px;'>" +
       "<div style='font-size:18px;font-weight:700;color:var(--text);margin-bottom:4px;'>Progresión semana a semana</div>" +
-      "<div style='font-size:12px;color:var(--text-muted);margin-bottom:14px;'>Volumen total (kg × reps) por semana</div>";
+      "<div style='font-size:12px;color:var(--text-muted);margin-bottom:14px;'>Peso total levantado (peso × repeticiones)</div>";
 
     semanas.forEach(function(sem, si){
       var pct = maxVol > 0 ? Math.round(sem.totalVol / maxVol * 100) : 0;
@@ -128,8 +53,8 @@
       html += "<div style='margin-bottom:16px;'>" +
         "<div style='display:flex;justify-content:space-between;margin-bottom:6px;'>" +
           "<span style='font-size:13px;font-weight:600;color:var(--text);'>" + label + "</span>" +
-          "<span style='font-size:12px;color:var(--text-muted);'>" + sem.numEntrenos + " entrenos · " +
-            (sem.totalVol > 0 ? kgToDisplay(sem.totalVol).toLocaleString("es") + " " + unitLabel() + " vol." : "sin datos") +
+          "<span style='font-size:12px;color:var(--text-muted);'>" + sem.numEntrenos + (sem.numEntrenos === 1 ? " entreno · " : " entrenos · ") +
+            (sem.totalVol > 0 ? Math.round(kgToDisplay(sem.totalVol)).toLocaleString("es") + " " + unitLabel() : "sin datos") +
           "</span>" +
         "</div>" +
         // barra de volumen
@@ -139,10 +64,10 @@
         // cuadritos de días
         "<div style='display:flex;gap:4px;'>" +
         sem.dias.map(function(dia, di){
-          var color = dia.hecho ? "var(--accent)" : dia.esHoy ? "rgba(200,224,0,0.2)" : "var(--surface3)";
+          var color = dia.num ? "var(--accent)" : dia.esHoy ? "rgba(200,224,0,0.2)" : "var(--surface3)";
           return "<div style='flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;'>" +
             "<div style='width:100%;height:22px;border-radius:5px;background:" + color + ";'></div>" +
-            "<span style='font-size:9px;font-weight:600;color:var(--text-muted);'>" + DIAS_L[di] + "</span>" +
+            "<span style='font-size:11px;font-weight:600;color:var(--text-secondary);'>" + DIAS_L[di] + "</span>" +
           "</div>";
         }).join("") +
         "</div>" +
@@ -162,13 +87,13 @@
       if(Array.isArray(r.ejercicios) && r.ejercicios.length){
         ejercsHTML = '<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">' +
           r.ejercicios.map(function(ej){
-            var setsInfo = Array.isArray(ej.series) && ej.series.length
-              ? ej.series.map(function(s){
+            var setsInfo = seriesHechas(ej).length
+              ? seriesHechas(ej).map(function(s){
                   var kgD = kgToDisplay(s.kg || 0);
                   return '<span style="display:inline-block;padding:3px 8px;background:rgba(200,224,0,0.1);border-radius:6px;font-size:11px;font-weight:700;color:var(--accent-text);margin:2px;">' +
                     (s.reps || "—") + ' reps × ' + kgD + ' ' + unitLabel() + '</span>';
                 }).join("")
-              : '<span style="font-size:11px;color:var(--text-muted);">Sin datos de series</span>';
+              : '<span style="font-size:11px;color:var(--text-muted);">No hiciste series de este ejercicio</span>';
             return '<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;border:1px solid var(--border);">' +
               '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px;">' + (ej.nombre || ej.name || "Ejercicio") + '</div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + setsInfo + '</div>' +
@@ -191,7 +116,7 @@
               '<span style="font-size:11px;color:var(--text-muted);">🏋️ ' + (r.ejercicios_completados || 0) + ' ejercicios</span>' +
             '</div>' +
           '</div>' +
-          '<div style="font-size:24px;line-height:1;">' + (emojis[(r.sensacion || 3) - 1]) + '</div>' +
+          '<div style="font-size:24px;line-height:1;">' + (emojis[(r.sensacion || 3) - 1] || emojis[2]) + '</div>' +
           '<div id="chev-hw-' + i + '" style="color:var(--text-muted);font-size:20px;margin-left:10px;transition:transform .3s;">›</div>' +
         '</div>' +
         '<div id="detail-hw-' + i + '" class="historial-row-body">' + ejercsHTML + '</div>' +
@@ -211,10 +136,9 @@
     var registros = window.db.getRegistros(alumno.id);
     var pesos     = window.db.getPesos(alumno.id);
     var medidas   = window.db.getMedidas(alumno.id);
-    var hoy       = new Date();
     var hoyKey    = window.db.fechaHoy();
-    var regsMes   = registros.filter(function(r){ return new Date(r.fecha).getMonth() === hoy.getMonth(); });
-    var horasTotal= registros.reduce(function(s, r){ return s + (r.duracion_min || 0); }, 0);
+    var regsMes   = registros.filter(function(r){ return r.fecha.slice(0,7) === hoyKey.slice(0,7); });
+    var horasTotal= registros.reduce(function(s, r){ return s + (+r.duracion_min || 0); }, 0);
     var unit      = getUnit();
 
     var html = "<div style='padding-top:4px;'>";
@@ -223,7 +147,7 @@
     var rachaVal = window.db.calcularRacha(alumno.id);
     html += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 20px;'>" +
       chip(regsMes.length, "Este mes", "📅", "#C8E000") +
-      chip(rachaVal + (rachaVal === 1 ? " día" : " días"), "Racha activa", "🔥", "#FF9F0A") +
+      chip(rachaVal, rachaVal === 1 ? "Entreno en racha" : "Entrenos en racha", "🔥", "#FF9F0A") +
       chip(Math.floor(horasTotal / 60) + "h " + (horasTotal % 60) + "m", "Horas totales", "⏱️", "#60A5FA") +
       chip(registros.length, "Entrenamientos", "🏋️", "#A78BFA") +
     "</div>";
@@ -242,25 +166,28 @@
       "</div>" +
     "</div>";
 
+    // Verde solo si el cambio va hacia lo que la persona busca
+    var quiere = { perdida_grasa:-1, ganancia_muscular:1 }[alumno.objetivo] || 0;
     if(pesos.length > 0){
       var pesoActual = parseFloat(pesos[pesos.length - 1].kg);
-      var diff = pesos.length > 1 ? (pesoActual - parseFloat(pesos[pesos.length - 2].kg)).toFixed(1) : 0;
+      var diff = pesos.length > 1 ? Math.round((pesoActual - parseFloat(pesos[0].kg))*10)/10 : 0;
       var dispActual = kgToDisplay(pesoActual);
-      var dispDiff   = unit === "lbs" ? (diff * 2.20462).toFixed(1) : diff;
+      var dispDiff   = unit === "lbs" ? Math.round(diff * 22.0462)/10 : diff;
+      var colDiff    = !diff || !quiere ? "var(--text-secondary)" : diff*quiere > 0 ? "#1E8E3E" : "#C2410C";
       html += "<div style='padding:0 20px 4px;'>" +
-        "<div style='font-size:32px;font-weight:800;color:var(--accent);letter-spacing:-.5px;'>" + dispActual + " " + unitLabel() +
-          "<span style='font-size:14px;font-weight:500;color:" + (diff <= 0 ? "#34C759" : "#FF453A") + ";margin-left:10px;'>" + (diff > 0 ? "+" : "") + dispDiff + " " + unitLabel() + "</span></div>" +
+        "<div style='font-size:32px;font-weight:800;color:var(--text);letter-spacing:-.5px;'>" + dispActual.toLocaleString("es") + " " + unitLabel() +
+          (pesos.length > 1 ? "<span style='font-size:14px;font-weight:600;letter-spacing:0;color:" + colDiff + ";margin-left:10px;'>" + (diff > 0 ? "+" : "") + dispDiff.toLocaleString("es") + " " + unitLabel() + " desde que empezaste</span>" : "") + "</div>" +
       "</div>";
     }
 
-    html += "<div id='grafica-peso' style='padding:0 0 16px;'></div>";
+    html += "<div id='grafica-peso' style='margin:8px 16px 16px;padding:14px 10px 6px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow-card);'></div>";
 
     // Input registrar peso hoy
     var yaRegistroHoy = pesos.some(function(p){ return p.fecha === hoyKey; });
     if(!yaRegistroHoy){
-      var placeholder = unit === "lbs" ? "Tu peso hoy (" + kgToDisplay(65).toFixed(1) + " lbs aprox)" : "Tu peso hoy (kg)";
+      var placeholder = unit === "lbs" ? "Tu peso hoy (lbs)" : "Tu peso hoy (kg)";
       html += "<div style='padding:0 20px 20px;display:flex;gap:10px;'>" +
-        "<input type='number' step='0.1' id='peso-input' placeholder='" + placeholder + "' " +
+        "<input type='text' inputmode='decimal' aria-label='Tu peso de hoy' id='peso-input' placeholder='" + placeholder + "' " +
           "style='flex:1;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-size:16px;font-family:inherit;outline:none;'>" +
         "<button id='btn-registrar-peso' style='height:48px;padding:0 20px;background:var(--accent);color:#1C1C1E;border:none;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;'>+ Guardar</button>" +
       "</div>";
@@ -316,14 +243,15 @@
     if(medidas.length){
       html += "<div style='padding:0 20px 16px;overflow-x:auto;'><table class='medidas-tabla'><tr><th>Fecha</th><th>Cintura</th><th>Cadera</th><th>Brazo</th><th>Muslo</th></tr>";
       medidas.slice(-4).forEach(function(m){
-        html += "<tr><td>" + m.fecha + "</td><td>" + m.cintura + "</td><td>" + m.cadera + "</td><td>" + m.brazo_der + "</td><td>" + m.muslo_der + "</td></tr>";
+        html += "<tr><td>" + window.FITAPP_GRAFICA.fecha(m.fecha + "T12:00") + "</td>" + ["cintura","cadera","brazo_der","muslo_der"].map(function(c){ return "<td>" + (+m[c] || "—") + "</td>"; }).join("") + "</tr>";
       });
       html += "</table></div>";
     }
 
     // Logros
-    var logrosDef = window.LOGROS_DEF || [];
-    var desbloqueadas = window.db.getMedallas(alumno.id);
+    var logrosDef = window.db.MEDALLAS_DEF;
+    var tengo = window.db.getMedallas(alumno.id);
+    var desbloqueadas = logrosDef.filter(function(l){ return tengo.indexOf(l.id) !== -1; }).map(function(l){ return l.id; });
     html += "<div style='padding:0 20px 10px;'>" +
       "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;'>" +
         "<div style='font-size:18px;font-weight:700;color:var(--text);'>Logros</div>" +
@@ -331,25 +259,17 @@
       "</div>" +
     "</div>";
 
-    if(logrosDef.length){
-      html += "<div class='logros-grid' style='margin-bottom:8px;'>";
-      logrosDef.forEach(function(l){
-        var ok = desbloqueadas.indexOf(l.id) !== -1;
-        html += "<div class='logro-badge " + (ok ? "unlocked" : "locked") + "' title='" + l.desc + "'>" +
-          "<div class='lb-icon'>" + l.icono + "</div>" +
-          "<div class='lb-name'>" + l.nombre + "</div>" +
-        "</div>";
-      });
-      html += "</div>";
-    } else {
-      html += "<div class='medallas-grid'>" + renderMedallas(alumno.id) + "</div>";
-    }
+    html += "<div class='logros-grid' style='margin-bottom:8px;'>" + logrosDef.map(function(l){
+      var ok = desbloqueadas.indexOf(l.id) !== -1;
+      return "<button class='logro-badge " + (ok ? "unlocked" : "locked") + "' style='font-family:inherit;cursor:pointer;' aria-label='" + l.nombre + ": " + l.desc + (ok ? ". Conseguido" : "") + "' onclick='window.mostrarToast(this.getAttribute(\"data-d\"))' data-d='" + l.desc + "'>" +
+        "<span class='lb-icon' aria-hidden='true'>" + l.icono + "</span><span class='lb-name'>" + l.nombre + "</span></button>";
+    }).join("") + "</div>";
 
     html += "<div style='height:20px;'></div></div>";
 
     document.getElementById("page-evolucion").innerHTML = html;
 
-    renderGraficaTradingPeso("grafica-peso", pesos);
+    window.FITAPP_GRAFICA.peso(document.getElementById("grafica-peso"), pesos, { convertir:function(k){ return Math.round(kgToDisplay(k)*10)/10; }, unidad:unitLabel(), animar:true });
 
     document.getElementById("btn-ir-fotos-evo").addEventListener("click", function(){ window.irAPagina("fotos"); });
 
@@ -358,9 +278,9 @@
 
     var btnPeso = document.getElementById("btn-registrar-peso");
     if(btnPeso) btnPeso.addEventListener("click", function(){
-      var val = parseFloat((document.getElementById("peso-input") || {}).value);
-      if(!val) return;
+      var val = parseFloat(((document.getElementById("peso-input") || {}).value || "").replace(",", "."));
       var kgVal = displayToKg(val);
+      if(!(kgVal >= 30 && kgVal <= 300)){ window.mostrarToast("Revisa el peso: escribe un número en " + unitLabel()); return; }
       window.db.savePeso(alumno.id, { fecha:hoyKey, kg:kgVal });
       window.mostrarToast("Peso registrado: " + val + " " + unitLabel());
       window.init_evolucion();
@@ -384,42 +304,10 @@
   function chip(val, label, icon, color){
     return '<div style="background:var(--surface2);border-radius:18px;padding:18px 16px;border:1px solid var(--border);box-shadow:var(--shadow-card);position:relative;overflow:hidden;">' +
       '<div style="position:absolute;top:-10px;right:-6px;font-size:42px;opacity:.07;">' + icon + '</div>' +
-      '<div style="font-size:11px;font-weight:700;color:' + color + ';text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">' + label + '</div>' +
+      '<div style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">' + label + '</div>' +
       '<div style="font-size:26px;font-weight:900;color:var(--text);letter-spacing:-.5px;line-height:1;">' + val + '</div>' +
     '</div>';
   }
-
-  function renderMedallas(alumnoId){
-    var MEDALLAS_CONFIG = [
-      { id:"primera_llama",   icono:"🔥", nombre:"Primera llama",    desc:"Primer entreno completado" },
-      { id:"racha_3",         icono:"📅", nombre:"3 seguidos",        desc:"Racha de 3 días" },
-      { id:"semana_completa", icono:"⚡", nombre:"Semana completa",   desc:"Racha de 7 días" },
-      { id:"mes_fuego",       icono:"🏅", nombre:"Mes de fuego",      desc:"Racha de 30 días" },
-      { id:"hidratado",       icono:"💧", nombre:"Hidratado",         desc:"8 vasos en un día" },
-      { id:"decimo_entreno",  icono:"💪", nombre:"10 entrenos",       desc:"10 sesiones completadas" },
-      { id:"cincuenton",      icono:"🏆", nombre:"50 entrenos",       desc:"50 sesiones completadas" },
-      { id:"primera_bajada",  icono:"📉", nombre:"Primera bajada",    desc:"Bajada de peso registrada" },
-      { id:"me_mido",         icono:"📏", nombre:"Me mido",           desc:"Primeras medidas corporales" },
-      { id:"madrugador",      icono:"🌅", nombre:"Madrugador",        desc:"Entreno antes de las 7 AM" }
-    ];
-    var desbloqueadas = window.db.getMedallas(alumnoId);
-    return MEDALLAS_CONFIG.map(function(m){
-      var unlocked = desbloqueadas.indexOf(m.id) !== -1;
-      return '<div class="medalla' + (unlocked ? " desbloqueada" : "") + '" title="' + m.desc + '">' +
-        '<div class="med-circ">' +
-          (unlocked ? m.icono :
-            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>') +
-        '</div>' +
-        '<div class="med-nombre">' + m.nombre + '</div>' +
-      '</div>';
-    }).join("");
-  }
-
-  window.celebrarMedalla = function(medallaId){
-    var all = window.LOGROS_DEF || [];
-    var m = all.find(function(x){ return x.id === medallaId; });
-    if(m) window.mostrarToast(m.icono + " ¡Medalla desbloqueada! " + m.nombre);
-  };
 
   function abrirModalMedidas(alumnoId){
     var campos = ["cuello","pecho","cintura","cadera","brazo_izq","brazo_der","muslo_izq","muslo_der","pantorrilla"];
@@ -429,8 +317,8 @@
     var inputs = campos.map(function(c, i){
       return '<div style="margin-bottom:10px;text-align:left;">' +
         '<label style="font-size:12px;font-weight:600;color:var(--text-muted);">' + labels[i] + ' (cm)</label>' +
-        '<input type="number" step="0.1" data-campo="' + c + '" ' +
-          'style="width:100%;height:44px;margin-top:4px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:0 12px;color:var(--text);font-size:15px;font-family:inherit;outline:none;box-sizing:border-box;"></div>';
+        '<input type="text" inputmode="decimal" aria-label="' + labels[i] + ' en centímetros" data-campo="' + c + '" ' +
+          'style="width:100%;height:44px;margin-top:4px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:0 12px;color:var(--text);font-size:16px;font-family:inherit;box-sizing:border-box;"></div>';
     }).join("");
     modal.innerHTML =
       '<div class="mc-card" style="max-height:80vh;overflow-y:auto;text-align:left;">' +
@@ -441,8 +329,14 @@
     document.body.appendChild(modal);
     modal.addEventListener("click", function(e){ if(e.target === modal) modal.remove(); });
     document.getElementById("guardar-medidas").addEventListener("click", function(){
-      var data = { fecha:window.db.fechaHoy() };
-      modal.querySelectorAll("[data-campo]").forEach(function(inp){ data[inp.getAttribute("data-campo")] = parseFloat(inp.value) || 0; });
+      var data = { fecha:window.db.fechaHoy() }, algo = false, mal = null;
+      modal.querySelectorAll("[data-campo]").forEach(function(inp){
+        if(!inp.value.trim()) return;
+        var v = parseFloat(inp.value.replace(",", "."));
+        if(v >= 10 && v <= 250){ data[inp.getAttribute("data-campo")] = v; algo = true; } else mal = mal || inp;
+      });
+      if(mal){ mal.focus(); window.mostrarToast("Revisa esa medida: va en centímetros"); return; }
+      if(!algo){ window.mostrarToast("Escribe al menos una medida"); return; }
       window.db.saveMedidas(alumnoId, data);
       var nuevas = window.db.checkMedallas(alumnoId);
       modal.remove();

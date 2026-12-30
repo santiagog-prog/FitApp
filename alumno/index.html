@@ -2,15 +2,15 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>FitApp</title>
 <link rel="manifest" href="../manifest.json?v=20260616d">
 <meta name="theme-color" content="#0A0A0A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="../styles/global.css?v=20260817b">
-<link rel="stylesheet" href="../styles/alumno.css?v=20260821h">
+<link rel="stylesheet" href="../styles/global.css?v=20261229g">
+<link rel="stylesheet" href="../styles/alumno.css?v=20261229g">
 <style>html,body{background:#080808}</style>
 </head>
 <body>
@@ -31,7 +31,6 @@
     <div id="page-mas"       style="display:none"></div>
     <div id="page-cardio"    style="display:none"></div>
     <div id="page-editar"    style="display:none"></div>
-    <div id="page-reto"      style="display:none"></div>
   </main>
 
   <nav id="bottom-nav">
@@ -89,27 +88,29 @@
 
 </div>
 
-<script src="../js/db.js?v=20260813a"></script>
-<script src="../js/shared.js?v=20260617f"></script>
-<script src="../js/fitscore.js?v=20260617f"></script>
-<script src="../js/ejercicios-default.js?v=20260617f"></script>
-<script src="../js/pages/inicio.js?v=20260821f"></script>
-<script src="../js/pages/agenda.js?v=20260821i"></script>
-<script src="../js/pages/videos.js?v=20260617f"></script>
-<script src="../js/ejercicio-animaciones.js?v=20260818c"></script>
-<script src="../js/pages/evolucion.js?v=20260818b"></script>
-<script src="../js/pages/nutricion.js?v=20260818b"></script>
-<script src="../js/pages/perfil.js?v=20260622a"></script>
-<script src="../js/pages/gym.js?v=20260617f"></script>
-<script src="../js/pages/fotos.js?v=20260617f"></script>
-<script src="../js/pages/habitos.js?v=20260617f"></script>
-<script src="../js/pages/mas.js?v=20260821b"></script>
-<script src="../js/pages/cardio.js?v=20260820b"></script>
-<script src="../js/pages/editar.js?v=20260817a"></script>
-<script src="../js/onboarding.js?v=20260820d"></script>
-<script src="../js/alumno.js?v=20260821h"></script>
+<script src="../js/config.js?v=20261229g"></script>
+<script src="../js/db.js?v=20261229g"></script>
+<script src="../js/shared.js?v=20261229g"></script>
+<script src="../js/fitscore.js?v=20261229g"></script>
+<script src="../js/ejercicios-default.js?v=20261229g"></script>
+<script src="../js/grafica.js?v=20261229g"></script>
+<script src="../js/pages/inicio.js?v=20261229g"></script>
+<script src="../js/pages/agenda.js?v=20261229g"></script>
+<script src="../js/pages/videos.js?v=20261229g"></script>
+<script src="../js/ejercicio-animaciones.js?v=20261229g"></script>
+<script src="../js/pages/evolucion.js?v=20261229g"></script>
+<script src="../js/pages/nutricion.js?v=20261229g"></script>
+<script src="../js/pages/perfil.js?v=20261229g"></script>
+<script src="../js/pages/gym.js?v=20261229g"></script>
+<script src="../js/pages/fotos.js?v=20261229g"></script>
+<script src="../js/pages/habitos.js?v=20261229g"></script>
+<script src="../js/pages/mas.js?v=20261229g"></script>
+<script src="../js/pages/cardio.js?v=20261229g"></script>
+<script src="../js/pages/editar.js?v=20261229g"></script>
+<script src="../js/onboarding.js?v=20261229g"></script>
+<script src="../js/alumno.js?v=20261229g"></script>
 <script>
-// ── Service Worker + Notificaciones ──────────────────────
+// ── Service Worker ──────────────────────
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("../sw.js")
     .then(function(reg){
@@ -118,48 +119,14 @@ if("serviceWorker" in navigator){
         var newWorker = reg.installing;
         newWorker.addEventListener("statechange", function(){
           if(newWorker.state === "installed" && navigator.serviceWorker.controller){
-            // Hay update listo — recargar para aplicarlo
-            window.location.reload();
+            // Hay versión nueva: se aplica al volver a la app, nunca a mitad de un entreno
+            document.addEventListener("visibilitychange", function(){
+              if(document.visibilityState === "visible" && !Object.keys(localStorage).some(function(k){ return k.indexOf("fitapp_borrador_") === 0; }) && !document.querySelector(".modal-bottom")) location.reload();
+            });
           }
         });
       });
-      if("Notification" in window && Notification.permission === "default"){
-        setTimeout(function(){
-          Notification.requestPermission().then(function(perm){
-            if(perm === "granted") _scheduleNotifs(reg);
-          });
-        }, 5000);
-      } else if(Notification.permission === "granted"){
-        _scheduleNotifs(reg);
-      }
     });
-}
-
-function _scheduleNotifs(){
-  // Recordatorios de comidas según el plan de Santiago (hora local)
-  var RECORDATORIOS = [
-    { hora:7,  min:25, titulo:"🌅 Hora del desayuno", cuerpo:"Dale, empieza bien el día. Registra tu desayuno en FitApp." },
-    { hora:10, min:25, titulo:"🍎 Media mañana", cuerpo:"Snack proteico. Recuerda marcarlo en Nutrición." },
-    { hora:13, min:25, titulo:"🍗 Almuerzo", cuerpo:"La comida más importante. ¿Ya tienes todo listo?" },
-    { hora:16, min:25, titulo:"⚡ Pre-entreno", cuerpo:"Si entrenas hoy, carga carbos ahora. Faltan 5 min." },
-    { hora:19, min:55, titulo:"🌙 Cena", cuerpo:"Alta en proteína, baja en carbos. Registra tu cena." }
-  ];
-  var ahora = new Date();
-  RECORDATORIOS.forEach(function(r){
-    var disparo = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), r.hora, r.min, 0);
-    if(disparo <= ahora) disparo.setDate(disparo.getDate()+1); // Mañana si ya pasó
-    var delay = disparo - ahora;
-    setTimeout(function(){
-      if(Notification.permission === "granted"){
-        new Notification(r.titulo, {
-          body: r.cuerpo,
-          icon: "../assets/icons/icon-192.png",
-          badge: "../assets/icons/icon-192.png",
-          tag: "fitapp-comida-" + r.hora
-        });
-      }
-    }, delay);
-  });
 }
 </script>
 </body>

@@ -20,35 +20,37 @@
   }
 
   window.init_gym = function(){
-    var gym = window.db.getGymInfo();
+    var gym = Object.assign({ tagline:"", direccion:"", maps_url:"", telefono:"", whatsapp:"", instagram:"" }, window.db.getGymInfo());
+    ["horarios_atencion","clases","servicios","anuncios","normas"].forEach(function(k){ gym[k] = gym[k] || []; });
     var header = document.getElementById("app-header");
     header.innerHTML = "<div class='ssh-back' id='gym-back' style='cursor:pointer;'>← <span>" + (gym.nombre||"Mi Gimnasio") + "</span></div>";
 
     if(!gym.activo){
-      document.getElementById("page-gym").innerHTML = "<p class='px'>Tu entrenador aún no asoció un gimnasio a la app.</p>";
-      document.getElementById("gym-back").addEventListener("click", function(){ window.irAPagina("inicio"); });
+      document.getElementById("page-gym").innerHTML = "<p class='px' style='padding-top:40px;text-align:center;color:var(--text-secondary);'>Tu coach aún no ha puesto los datos de su gimnasio.</p>";
+      document.getElementById("gym-back").addEventListener("click", function(){ window.irAPagina("mas"); });
       return;
     }
 
     var html = "<div class='px'>";
     html += "<h2 style='margin-bottom:4px;'>" + gym.nombre + "</h2><p style='color:var(--text-muted);margin-bottom:6px;'>" + gym.tagline + "</p>";
-    html += "<p style='font-size:.85rem;margin-bottom:10px;'>📍 " + gym.direccion + "</p>";
-    html += "<a class='outline-btn' style='display:block;text-align:center;margin-bottom:14px;' href='" + gym.maps_url + "' target='_blank' rel='noopener'>Cómo llegar</a></div>";
+    html += (gym.direccion ? "<p style='font-size:.85rem;margin-bottom:10px;'>📍 " + gym.direccion + "</p>" : "");
+    html += (gym.maps_url ? "<a class='outline-btn' style='display:block;text-align:center;margin-bottom:14px;' href='" + gym.maps_url + "' target='_blank' rel='noopener'>Cómo llegar</a>" : "") + "</div>";
 
     html += "<div class='px'><div class='gym-contact-row'>" +
-      "<a href='tel:" + gym.telefono + "'>📞 Llamar</a>" +
-      "<a href='https://wa.me/" + gym.whatsapp.replace(/[^0-9]/g,"") + "' target='_blank' rel='noopener'>💬 WhatsApp</a>" +
-      "<a href='https://instagram.com/" + gym.instagram + "' target='_blank' rel='noopener'>📸 Instagram</a>" +
+      (gym.telefono ? "<a href='tel:" + gym.telefono + "'>📞 Llamar</a>" : "") +
+      (gym.whatsapp ? "<a href='https://wa.me/" + gym.whatsapp.replace(/[^0-9]/g,"") + "' target='_blank' rel='noopener'>💬 WhatsApp</a>" : "") +
+      (gym.instagram ? "<a href='https://instagram.com/" + gym.instagram.replace("@","") + "' target='_blank' rel='noopener'>📸 Instagram</a>" : "") +
       "</div></div>";
 
     var abierto = estaAbierto(gym);
-    html += "<div class='gym-section'><h3>Horarios de atención <span style='float:right;font-size:.78rem;color:" + (abierto?"var(--green)":"var(--red)") + ";'>" + (abierto?"🟢 Abierto ahora":"🔴 Cerrado") + "</span></h3>";
-    gym.horarios_atencion.forEach(function(h){
+    if(gym.horarios_atencion.length) html += "<div class='gym-section'><h3>Horarios de atención <span style='float:right;font-size:.78rem;color:" + (abierto?"var(--green)":"var(--red)") + ";'>" + (abierto?"🟢 Abierto ahora":"🔴 Cerrado") + "</span></h3>";
+    if(gym.horarios_atencion.length) gym.horarios_atencion.forEach(function(h){
       html += "<div class='gym-horario-row'><span>" + h.dias + "</span><span>" + h.apertura + " → " + h.cierre + "</span></div>";
     });
-    html += "</div>";
+    if(gym.horarios_atencion.length) html += "</div>";
 
     var diaHoyIdx = (new Date().getDay()+6)%7;
+    if(gym.clases.length){
     html += "<div class='gym-section'><h3>Clases de hoy (" + DIAS_L[diaHoyIdx] + ")</h3>";
     var clasesHoy = gym.clases.filter(function(c){ return c.dia === diaHoyIdx; });
     if(clasesHoy.length === 0){
@@ -61,11 +63,14 @@
       });
     }
     html += "</div>";
+    }
 
+    if(gym.servicios.length){
     html += "<div class='gym-section'><h3>Servicios</h3><div class='servicios-grid'>";
     var iconos = { pesas:"🏋️", spinning:"🚴", yoga:"🧘", vestuarios:"🚿", suplementos:"🧴", cardio:"🏃" };
     gym.servicios.forEach(function(s){ html += "<div><div class='sg-icon'>" + (iconos[s.icono]||"⭐") + "</div>" + s.nombre + "</div>"; });
     html += "</div></div>";
+    }
 
     var alumnoActual = window.db.getAlumnoPorId(window.ALUMNO_ID);
     var entrenosTotal = window.db.getRegistros(alumnoActual.id).length;
@@ -109,16 +114,18 @@
         "<p style='font-size:.8rem;color:var(--text-muted);'>" + gym.puntos_config.texto_canje + "</p></div>";
     }
 
+    if(gym.anuncios.length){
     html += "<div class='gym-section'><h3>Anuncios</h3>";
     gym.anuncios.forEach(function(a){
       html += "<div class='anuncio-card'><div class='an-fecha'>" + a.fecha + "</div><strong>" + a.titulo + "</strong><p style='font-size:.85rem;margin-top:4px;'>" + a.texto + "</p></div>";
     });
     html += "</div>";
+    }
 
-    html += "<div class='gym-section'><details class='normas-acordeon'><summary>📋 Normas del gimnasio</summary><ul>" +
+    if(gym.normas.length) html += "<div class='gym-section'><details class='normas-acordeon'><summary>📋 Normas del gimnasio</summary><ul>" +
       gym.normas.map(function(n){ return "<li>" + n + "</li>"; }).join("") + "</ul></details></div>";
 
     document.getElementById("page-gym").innerHTML = html;
-    document.getElementById("gym-back").addEventListener("click", function(){ window.irAPagina("inicio"); });
+    document.getElementById("gym-back").addEventListener("click", function(){ window.irAPagina("mas"); });
   };
 })();

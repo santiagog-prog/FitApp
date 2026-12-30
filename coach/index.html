@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panel del Entrenador — FitApp</title>
-<link rel="stylesheet" href="../styles/global.css?v=20260820f">
-<link rel="stylesheet" href="../styles/coach.css?v=20260820f">
+<link rel="stylesheet" href="../styles/global.css?v=20261229g">
+<link rel="stylesheet" href="../styles/coach.css?v=20261229g">
 </head>
 <body class="coach-body">
 <div id="coach-app">
@@ -36,7 +36,7 @@
         <span class="nav-emoji">💬</span>
         <span class="label">Mensajes</span>
       </button>
-      <button data-sec="gym">
+      <button data-sec="gym" style="display:none">
         <span class="nav-emoji">🏟️</span>
         <span class="label">Mi Gimnasio</span>
       </button>
@@ -46,14 +46,14 @@
       </button>
       <button data-sec="intakes">
         <span class="nav-emoji">📋</span>
-        <span class="label">Intakes</span>
+        <span class="label">Solicitudes</span>
       </button>
       <button data-sec="ingresos">
         <span class="nav-emoji">💰</span>
         <span class="label">Ingresos</span>
       </button>
     </nav>
-    <div class="cs-foot"><a href="../index.html">← Salir del panel</a></div>
+    <div class="cs-foot"><a id="salir-coach" href="../index.html">← Cerrar sesión</a></div>
   </aside>
 
   <main id="coach-main">
@@ -70,9 +70,12 @@
   </main>
 </div>
 
-<script src="../js/ejercicios-default.js?v=20260619b"></script>
-<script src="../js/db.js?v=20260813a"></script>
-<script src="../js/shared.js?v=20260616c"></script>
-<script src="../js/coach.js?v=20260821a"></script>
+<script src="../js/ejercicios-default.js?v=20261229g"></script>
+<script src="../js/config.js?v=20261229g"></script>
+<script src="../js/db.js?v=20261229g"></script>
+<script src="../js/shared.js?v=20261229g"></script>
+<script src="../js/grafica.js?v=20261229g"></script>
+<script src="../js/pages/nutricion.js?v=20261229g"></script>
+<script src="../js/coach.js?v=20261229g"></script>
 </body>
 </html>
