@@ -90,7 +90,7 @@
     var header = document.getElementById("app-header");
     header.innerHTML =
       "<div class='ah-top'>" +
-        "<div class='ah-logo' id='ah-logo-btn' style='cursor:pointer;background:linear-gradient(135deg,#C8E000,#8FB200);border-radius:12px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(200,224,0,0.35);'>" +
+        "<div class='ah-logo' id='ah-logo-btn' style='cursor:pointer;background:linear-gradient(135deg,var(--accent),#8FB200);border-radius:12px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(var(--accent-rgb),0.35);'>" +
           "<svg viewBox='0 0 24 24' fill='none' stroke='#1C1C1E' stroke-width='2.2' stroke-linecap='round' width='20' height='20'><path d='M6 4v16M18 4v16M6 12h12M2 7h4M18 7h4M2 17h4M18 17h4'/></svg>" +
         "</div>" +
         "<div class='ah-icons'>" +
@@ -154,7 +154,7 @@
     html += "<div class='anim-fade-up d0' style='padding:0 20px 24px;'>" +
       "<div style='font-size:13px;font-weight:600;color:var(--text-muted);margin-bottom:4px;'>" + saludoHora() + " · " + fechaLegible + "</div>" +
       "<div style='font-size:26px;font-weight:900;color:var(--text);letter-spacing:-0.8px;line-height:1.2;'>" + alumno.nombre + "</div>" +
-      (racha2 > 0 ? "<div style='display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:rgba(200,224,0,0.1);border:1px solid rgba(200,224,0,0.2);border-radius:50px;padding:5px 12px;'>" +
+      (racha2 > 0 ? "<div style='display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:rgba(var(--accent-rgb),0.1);border:1px solid rgba(var(--accent-rgb),0.2);border-radius:50px;padding:5px 12px;'>" +
         "<span style='font-size:12px;font-weight:700;color:var(--accent-text);'>" + racha2 + (racha2 === 1 ? " entreno" : " entrenos seguidos") + "</span>" +
       "</div>" : "") +
     "</div>";
@@ -178,12 +178,12 @@
           "<div style='font-size:10px;font-weight:600;color:" + (isHoy ? "var(--accent-text)" : "var(--text-muted)") + ";text-transform:uppercase;letter-spacing:0.5px;'>" + labels[wi] + "</div>" +
           "<div class='dia-strip-circulo' style='width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;" +
             (isHoy
-              ? "background:#C8E000;color:#1C1C1E;font-weight:900;"
+              ? "background:var(--accent);color:#1C1C1E;font-weight:900;"
               : tieneEnt
                 ? "background:rgba(90,128,0,0.12);color:var(--accent-text);font-weight:700;border:1.5px solid rgba(90,128,0,0.3);"
                 : "background:var(--surface);color:var(--text-muted);font-weight:600;border:1px solid var(--border);") +
             "font-size:13px;'>" + dayNum + "</div>" +
-          (tieneEnt && !isHoy ? "<div style='width:5px;height:5px;border-radius:50%;background:#C8E000;opacity:0.6;'></div>" : "<div style='width:5px;height:5px;'></div>") +
+          (tieneEnt && !isHoy ? "<div style='width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:0.6;'></div>" : "<div style='width:5px;height:5px;'></div>") +
         "</div>";
       }
       html += "</div><div id='detalle-dia-home' hidden style='margin:0 20px 14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;'></div>";
@@ -213,6 +213,10 @@
       html += "<button class='hm' id='btn-ir-rutina'><small>Hoy</small><h2>" + (rutina ? "Descanso" : "Tu rutina está en camino") + "</h2>" + (prox ? "<small style='margin-top:6px'>" + prox.cuando + ": " + prox.dia.nombre + "</small>" : "") + "</button>";
     }
 
+    // ── Asesor ───────────────────────────────────────────
+    var cons = window.Asesor.prioridad(window.Asesor.datos());
+    html += "<button class='hm' id='btn-asesor'><small>Tu asesor</small><h2>" + cons[0] + "</h2><small style='margin-top:6px'>" + cons[1] + "</small></button>";
+
     // ── Comida de hoy ────────────────────────────────────
     var metaK = planObj ? planObj.calorias_objetivo : 0, comidos = nutriHoy.comidos || {};
     var hora = pad2(hoy.getHours()) + ":" + pad2(hoy.getMinutes());
@@ -230,7 +234,7 @@
         "<div class='hm-barra'><i style='width:" + hechos/total*100 + "%'></i></div></button>";
     }
     var habs = window.db.getHabitos ? window.db.getHabitos(alumno.id) : [];
-    html += "<div class='hm-dos'><button class='hm home-sec-tile' data-tab='cardio'><small>Pasos</small><b>" + pasosHoy.toLocaleString("es-EC") + "</b></button>" +
+    html += "<div class='hm-dos'><button class='hm home-sec-tile' data-tab='cardio'><small id='pasos-et'>" + (window.Pasos.activo() ? "Pasos, contando" : "Pasos") + "</small><b id='pasos-inicio'>" + pasosHoy.toLocaleString("es-EC") + "</b><small>de " + window.db.metaDe(alumno.id, "pasos").toLocaleString("es-EC") + "</small></button>" +
       "<button class='hm home-sec-tile' data-tab='habitos'><small>Hábitos</small><b>" + (habs.length || "Crear") + "</b></button></div>";
 
     if(window.Avisos) html += window.Avisos.tarjeta();
@@ -249,6 +253,7 @@
     var ahNotif = document.getElementById("ah-btn-notif");
     if(ahNotif) ahNotif.addEventListener("click", function(){ window.abrirNotificaciones(); });
 
+    document.getElementById("btn-asesor").addEventListener("click", window.Asesor.abrir);
     // ── Ir a rutina ──────────────────────────────────────
     var btnRutina = document.getElementById("btn-ir-rutina");
     if(btnRutina) btnRutina.addEventListener("click", function(){ window.irAPagina("agenda"); });
@@ -268,7 +273,7 @@
         });
         // Resaltar el seleccionado
         var circulo = this.querySelector(".dia-strip-circulo");
-        if(circulo) circulo.style.outline = "2px solid #C8E000";
+        if(circulo) circulo.style.outline = "2px solid var(--accent)";
         // Mostrar detalle del día
         var detalle = document.getElementById("detalle-dia-home");
         detalle.hidden = false;

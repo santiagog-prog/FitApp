@@ -33,12 +33,12 @@
         "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>completados hoy</div></div>" +
       "</div>" +
       "<div style='background:var(--surface3);border-radius:99px;height:6px;overflow:hidden;'>" +
-        "<div style='width:" + pct + "%;height:100%;background:#C8E000;border-radius:99px;transition:width .4s;'></div>" +
+        "<div style='width:" + pct + "%;height:100%;background:var(--accent);border-radius:99px;transition:width .4s;'></div>" +
       "</div></div>";
 
     // Tabs Marcar hoy / Calendario
     html += "<div style='display:flex;background:var(--surface2);border-radius:12px;padding:3px;margin:0 20px 16px;'>" +
-      "<button id='tab-hab-hoy' style='flex:1;height:38px;border:none;background:#C8E000;color:#1C1C1E;font-size:13px;font-weight:700;border-radius:9px;font-family:inherit;cursor:pointer;'>Marcar hoy</button>" +
+      "<button id='tab-hab-hoy' style='flex:1;height:38px;border:none;background:var(--accent);color:#1C1C1E;font-size:13px;font-weight:700;border-radius:9px;font-family:inherit;cursor:pointer;'>Marcar hoy</button>" +
       "<button id='tab-hab-cal' style='flex:1;height:38px;border:none;background:transparent;color:var(--text-muted);font-size:13px;font-weight:600;border-radius:9px;font-family:inherit;cursor:pointer;'>Calendario</button>" +
     "</div>";
 
@@ -49,7 +49,7 @@
     } else {
       html += "<div id='habitos-timeline' style='padding:0 20px;'></div>";
     }
-    html += "<button id='btn-nuevo-habito' style='width:calc(100% - 40px);margin:16px 20px;height:48px;background:rgba(200,224,0,0.08);color:var(--accent-text);border:1.5px dashed rgba(200,224,0,0.3);border-radius:14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;'>+ Nuevo hábito</button>";
+    html += "<button id='btn-nuevo-habito' style='width:calc(100% - 40px);margin:16px 20px;height:48px;background:rgba(var(--accent-rgb),0.08);color:var(--accent-text);border:1.5px dashed rgba(var(--accent-rgb),0.3);border-radius:14px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;'>+ Nuevo hábito</button>";
     html += "</div>";
 
     // Vista Calendario (oculta)
@@ -91,7 +91,7 @@
       return '<div style="display:flex;gap:14px;' + (!esUltimo?"margin-bottom:0;":"") + '">' +
         '<div style="display:flex;flex-direction:column;align-items:center;width:44px;flex-shrink:0;">' +
           '<div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:8px;height:16px;line-height:16px;">' + (h.hora_sugerida||"") + '</div>' +
-          '<div style="width:10px;height:10px;border-radius:50%;flex-shrink:0;' + (done?"background:#C8E000;":"background:var(--surface3);border:2px solid var(--border-strong);") + '"></div>' +
+          '<div style="width:10px;height:10px;border-radius:50%;flex-shrink:0;' + (done?"background:var(--accent);":"background:var(--surface3);border:2px solid var(--border-strong);") + '"></div>' +
           (!esUltimo ? '<div style="width:1px;flex:1;background:var(--border);margin-top:4px;min-height:32px;"></div>' : '') +
         '</div>' +
         '<div style="flex:1;background:var(--surface);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;border:1px solid ' + (done?"rgba(90,128,0,0.25)":"var(--border)") + ';box-shadow:var(--shadow-card);">' +
@@ -99,7 +99,7 @@
             '<div style="font-size:15px;font-weight:600;' + (done?"color:var(--text-muted);text-decoration:line-through;":"color:var(--text);") + '">' + h.nombre + '</div>' +
             (racha > 1 ? '<div style="font-size:11px;color:var(--accent-text);margin-top:3px;">Racha: ' + racha + ' días</div>' : '') +
           '</div>' +
-          '<div class="habito-check-btn" role="checkbox" aria-checked="' + done + '" aria-label="' + h.nombre + '" data-hid="' + h.id + '" style="width:44px;height:44px;border-radius:50%;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' + (done?"background:#C8E000;":"border:2px solid var(--surface3);") + '">' +
+          '<div class="habito-check-btn" role="checkbox" aria-checked="' + done + '" aria-label="' + h.nombre + '" data-hid="' + h.id + '" style="width:44px;height:44px;border-radius:50%;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' + (done?"background:var(--accent);":"border:2px solid var(--surface3);") + '">' +
             (done ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>' : '') +
           '</div>' +
           '<div class="habito-menu-btn" role="button" aria-label="Opciones" data-hid="' + h.id + '" style="width:36px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;opacity:.5;">' +
@@ -151,12 +151,12 @@
     var vCal = document.getElementById("habitos-vista-cal");
     if(!tabHoy || !tabCal) return;
     if(tab === "hoy"){
-      tabHoy.style.background = "#C8E000"; tabHoy.style.color = "#1C1C1E";
+      tabHoy.style.background = "var(--accent)"; tabHoy.style.color = "#1C1C1E";
       tabCal.style.background = "transparent"; tabCal.style.color = "var(--text-muted)";
       if(vHoy) vHoy.style.display = "block";
       if(vCal) vCal.style.display = "none";
     } else {
-      tabCal.style.background = "#C8E000"; tabCal.style.color = "#1C1C1E";
+      tabCal.style.background = "var(--accent)"; tabCal.style.color = "#1C1C1E";
       tabHoy.style.background = "transparent"; tabHoy.style.color = "var(--text-muted)";
       if(vHoy) vHoy.style.display = "none";
       if(vCal) vCal.style.display = "block";
@@ -165,7 +165,7 @@
   }
 
   // ── CALENDARIO IPHONE — CRONOGRAMA HORARIO ─────────────
-  var HAB_COLORS = ["#C8E000","#60A5FA","#FF9F0A","#A78BFA","#34D399","#F472B6","#FB923C","#38BDF8"];
+  var HAB_COLORS = ["var(--accent)","#60A5FA","#FF9F0A","#A78BFA","#34D399","#F472B6","#FB923C","#38BDF8"];
 
   function _renderCalendario(alumnoId){
     var container = document.getElementById("habitos-vista-cal");
@@ -277,7 +277,7 @@
       '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">Editar hábito</div>' +
       '<input id="edit-hab-nombre" value="' + h.nombre.replace(/"/g,"&quot;") + '" style="width:100%;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-family:inherit;font-size:15px;margin-bottom:12px;box-sizing:border-box;">' +
       '<input id="edit-hab-hora" type="time" value="' + (h.hora_sugerida||"08:00") + '" style="width:100%;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-family:inherit;font-size:15px;margin-bottom:20px;box-sizing:border-box;">' +
-      '<button id="btn-guardar-edit-hab" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;">Guardar cambios</button>' +
+      '<button id="btn-guardar-edit-hab" style="width:100%;height:52px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;">Guardar cambios</button>' +
       '</div>';
     modal.addEventListener("click", function(e){ if(e.target===modal) modal.remove(); });
     document.body.appendChild(modal);
@@ -311,7 +311,7 @@
       '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">Nuevo hábito</div>' +
       '<input id="new-hab-nombre" placeholder="Ej: Estirar antes de dormir" style="width:100%;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-family:inherit;font-size:15px;margin-bottom:12px;box-sizing:border-box;">' +
       '<input id="new-hab-hora" type="time" value="08:00" style="width:100%;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-family:inherit;font-size:15px;margin-bottom:20px;box-sizing:border-box;">' +
-      '<button id="btn-crear-hab" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;">Crear hábito</button>' +
+      '<button id="btn-crear-hab" style="width:100%;height:52px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;">Crear hábito</button>' +
       '</div>';
     modal.addEventListener("click", function(e){ if(e.target===modal) modal.remove(); });
     document.body.appendChild(modal);

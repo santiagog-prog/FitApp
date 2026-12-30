@@ -214,10 +214,10 @@
           html += '<div class="opcion-card' + (sel ? " sel" : "") + '" data-ci="' + ci + '" data-oi="' + oi + '" ' +
             'style="position:relative;flex-shrink:0;width:160px;padding:12px 13px;border-radius:16px;cursor:pointer;transition:all .15s;' +
             (sel ? 'transform:scale(1.02);' : '') +
-            'background:' + (sel ? 'rgba(200,224,0,0.12)' : 'var(--surface2)') + ';' +
-            'border:1.5px solid ' + (sel ? '#C8E000' : 'var(--border)') + ';' +
-            (sel ? 'box-shadow:0 4px 18px rgba(200,224,0,0.15);' : '') + '">' +
-            (sel ? '<div style="position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#C8E000;display:flex;align-items:center;justify-content:center;">' +
+            'background:' + (sel ? 'rgba(var(--accent-rgb),0.12)' : 'var(--surface2)') + ';' +
+            'border:1.5px solid ' + (sel ? 'var(--accent)' : 'var(--border)') + ';' +
+            (sel ? 'box-shadow:0 4px 18px rgba(var(--accent-rgb),0.15);' : '') + '">' +
+            (sel ? '<div style="position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;">' +
               '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' +
             '</div>' : '') +
             '<div style="font-size:12px;font-weight:700;color:' + (sel?'var(--accent-text)':'var(--text)') + ';margin-bottom:4px;">' + nombre + '</div>' +
@@ -228,11 +228,7 @@
         html += '</div>';
       }
 
-      if(window.db.escanerActivo) html += '<button class="food-scan-btn ncb-scan" data-ci="' + ci + '" style="width:calc(100% - 28px);margin:0 14px 12px;">' +
-        '<span style="font-size:18px;"></span>' +
-        '<span>Identificar con cámara</span>' +
-        '<span style="font-size:11px;background:rgba(200,224,0,0.15);color:var(--accent-text);border-radius:99px;padding:3px 8px;font-weight:700;">IA</span>' +
-      '</button>';
+
     }
 
     // ── Resultados de escaneo asociados a esta comida ──
@@ -279,7 +275,7 @@
         var comido = !!(estado.comidos && estado.comidos[key] === true);
         html += '<div class="ali-row' + (reemplazo ? " reemplazado" : "") + '">' +
           '<button class="ali-check' + (comido && !reemplazo ? " done" : "") + '" onclick="window._toggleComido(' + ci + ',' + ai + ')">' +
-            (comido && !reemplazo ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C8E000" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
+            (comido && !reemplazo ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '') +
           '</button>' +
           '<div class="ali-body">' +
             '<div class="ali-nombre">' + a.cantidad + ' ' + a.nombre + '</div>' +
@@ -392,7 +388,9 @@
     html += '</div>';
 
     // ── Resumen de calorías (idéntico al de Inicio) ──
-    html += renderResumenCard(_plan, _estado);
+    html += renderResumenCard(_plan, _estado); // debajo van foto y anotar
+
+    html += "<div class='nf'>" + (window.db.escanerActivo ? "<button id='btn-foto' style='background:var(--accent);color:#1D1F1B'><svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linejoin='round' aria-hidden='true'><path d='M3 8.500a2 2 0 0 1 2-2h2.500l1.500-2.500h6l1.500 2.500H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/><circle cx='12' cy='13' r='3.500'/></svg>Foto</button>" : "") + "<button id='btn-otra-comida'>Anotar otra comida</button></div>" + window.Accesos.html("nutricion");
 
     // ── Comidas del día ──
     ((_plan && _plan.comidas) || []).forEach(function(comida, ci){
@@ -400,9 +398,6 @@
       var op = (comida.opciones||[])[opIdx];
       html += comidaHTML(comida, ci, op, _estado, _alumno.id, fechaSel);
     });
-
-    html += '<div style="padding:4px 16px 14px;">' +
-      '<button id="btn-otra-comida" style="width:100%;min-height:48px;background:var(--surface);border:1px solid var(--border);border-radius:50px;color:var(--text);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">+ Registrar otra comida</button></div>';
 
     // ── Lo que comió fuera del plan ──
     if(_estado.extras.length){
@@ -458,7 +453,7 @@
     html += '</div>';
     html += '<div style="font-size:11px;color:var(--text-muted);margin-top:6px;">' + _estado.agua + ' de 8 vasos · ' + (_estado.agua * 0.25).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + ' litros</div></div>';
 
-    html += '<input type="file" accept="image/*" capture="environment" id="ia-foto-input" style="display:none;">';
+    html += '<input type="file" accept="image/*" id="ia-foto-input" style="display:none;">';
 
     html += '<div style="height:20px;"></div></div>';
     document.getElementById("page-nutricion").innerHTML = html;
@@ -484,129 +479,60 @@
         window._elegirOpcion(ci2, oi);
         return;
       }
-      var scanBtn = e.target.closest(".ncb-scan");
-      if(scanBtn){
-        window._abrirCamaraComida(parseInt(scanBtn.getAttribute("data-ci"), 10));
-        return;
-      }
     });
 
     document.getElementById("btn-otra-comida").addEventListener("click", abrirRegistroManual);
 
-    // AI scan: la API Key vive en el backend, el navegador solo sube la foto
-    var iaFotoInput = document.getElementById("ia-foto-input");
-    if(iaFotoInput){
-      iaFotoInput.addEventListener("change", function(e){
-        var file = e.target.files[0];
-        if(!file) return;
-        _procesarFoodScanIA(file, _iaTargetCi);
-        e.target.value = "";
-      });
-    }
+    var ent = document.getElementById("ia-foto-input"), bf = document.getElementById("btn-foto");
+    if(bf) bf.addEventListener("click", function(){ ent.click(); });
+    ent.addEventListener("change", function(){ var f = this.files[0]; this.value = ""; if(f) leerFoto(f); });
   };
 
-  // Guarda a qué comida (índice) corresponde la próxima foto tomada
-  var _iaTargetCi = 0;
-  window._abrirCamaraComida = function(ci){
-    _iaTargetCi = ci;
-    document.getElementById("ia-foto-input").click();
-  };
-
-  // ── FOOD VISION AI ───────────────────────────────────────
-  // La API Key de OpenAI vive solo en el backend (Railway).
-  // Aquí solo se sube la foto a db.escanearComidaIA() y se recibe
-  // el resultado ya validado.
-  //
-  // ci: índice de la comida (Desayuno/Comida/Cena) a la que pertenece la
-  // foto — viene del botón "Identificar con cámara" que el usuario tocó,
-  // así que ya sabemos exactamente en qué apartado debe aparecer.
-  function _procesarFoodScanIA(file, ci){
-    _mostrarOverlayEscaneo(file);
-
-    var reader = new FileReader();
-    reader.onload = function(ev){
-      var previewUrl = ev.target.result;
-
-      window.db.escanearComidaIA(file)
-        .then(function(result){
-          result.fecha = _diasFecha[_diaSelIdx];
-          result.foto_preview = previewUrl;
-          result.id = "scan_" + Date.now();
-          result.comida_idx = ci;
-
-          // Auto-match: ¿coincide con alguna de las opciones de esta comida?
-          var comida = _plan.comidas[ci];
-          var matchIdx = comida ? _matchOpcionPorAlimentos(comida, result.alimentos||[]) : -1;
-          result.match_opcion = matchIdx;
-          if(matchIdx >= 0){
-            _estado.opciones[ci] = matchIdx;
-            var opMatch = comida.opciones[matchIdx];
-            opMatch.alimentos.forEach(function(a, ai){ _estado.comidos[ci + "_" + ai] = true; });
-          }
-
-          window.db.saveFoodScan(_alumno.id, result);
-          window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
-          _ocultarOverlayEscaneo();
-          window.mostrarToast(matchIdx >= 0
-            ? "Identificado como " + comida.opciones[matchIdx].nombre + " · " + (result.calorias||0) + " kcal"
-            : "Comida analizada · " + (result.calorias||0) + " kcal");
-          window.init_nutricion();
-        })
-        .catch(function(err){
-          console.error("Food Vision AI error:", err);
-          _ocultarOverlayEscaneo();
-          window.mostrarToast("" + (err.message || "Error al analizar la foto"));
-        });
-    };
-    reader.readAsDataURL(file);
-  }
-
-  // Compara los nombres detectados por la IA contra los ingredientes de
-  // cada opción de la comida; devuelve el índice de la opción con más
-  // coincidencias, o -1 si ninguna tiene al menos una coincidencia clara.
-  function _matchOpcionPorAlimentos(comida, detectados){
-    if(!comida.opciones || !detectados.length) return -1;
-    var detLower = detectados.map(function(d){ return (d||"").toLowerCase(); });
-    var mejorIdx = -1, mejorScore = 0;
-    comida.opciones.forEach(function(op, oi){
-      var score = 0;
-      (op.alimentos||[]).forEach(function(a){
-        var primerToken = (a.nombre||"").toLowerCase().split(" ")[0];
-        if(primerToken.length < 3) return;
-        if(detLower.some(function(d){ return d.indexOf(primerToken) >= 0 || primerToken.indexOf(d) >= 0; })) score++;
-      });
-      if(score > mejorScore){ mejorScore = score; mejorIdx = oi; }
+  // ── FOTO DE LA COMIDA ── la clave de la IA vive en la función "ia" de Supabase, nunca aquí
+  function achicar(file, lado){
+    return new Promise(function(ok, mal){
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onerror = function(){ URL.revokeObjectURL(u); mal(new Error("Esa foto no se pudo abrir. Prueba con otra.")); };
+      im.onload = function(){
+        URL.revokeObjectURL(u);
+        ok([lado, 160].map(function(l){ var k = Math.min(1, l/Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", l === 160 ? .7 : .82); }));
+      };
+      im.src = u;
     });
-    return mejorScore >= 1 ? mejorIdx : -1;
   }
-
-  // ── Animación de escaneo ─────────────────────────────────
-  function _mostrarOverlayEscaneo(file){
-    if(!document.getElementById("scan-anim-style")){
-      var s = document.createElement("style");
-      s.id = "scan-anim-style";
-      s.textContent =
-        "@keyframes scanLine{0%{top:6%}50%{top:92%}100%{top:6%}}" +
-        "@keyframes scanPulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.15);opacity:1}}";
-      document.head.appendChild(s);
-    }
-    var overlay = document.createElement("div");
-    overlay.id = "scan-overlay";
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(5,5,5,0.94);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;";
-    var previewSrc = "";
-    try{ previewSrc = URL.createObjectURL(file); }catch(e){}
-    overlay.innerHTML =
-      '<div style="position:relative;width:220px;height:220px;border-radius:24px;overflow:hidden;border:1px solid rgba(200,224,0,0.25);background:#111;">' +
-        (previewSrc ? '<img src="' + previewSrc + '" style="width:100%;height:100%;object-fit:cover;opacity:.8;">' : '') +
-        '<div style="position:absolute;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#C8E000,transparent);box-shadow:0 0 12px #C8E000;animation:scanLine 1.6s ease-in-out infinite;"></div>' +
-      '</div>' +
-      '<div style="font-size:14px;font-weight:700;color:#FFF;">Identificando tu comida...</div>' +
-      '<div style="font-size:12px;color:rgba(255,255,255,0.4);">Esto toma unos segundos</div>';
-    document.body.appendChild(overlay);
+  function leerFoto(file){
+    var E = window.IOS.esc, viva = true, fecha = _diasFecha[_diaSelIdx];
+    achicar(file, 1024).then(function(f){
+      var h = window.IOS.hoja("<div class='fc va'><img alt='Tu comida' src='" + f[0] + "'></div><h1 role='status'>Mirando tu plato</h1><p class='sub'>Tarda unos segundos.</p>", { titulo:"Foto de tu comida", alta:true, alCerrar:function(){ viva = false; } });
+      window.db.escanearComidaIA(f[0].split(",")[1]).then(function(d){
+        if(!viva) return;
+        var l = d.alimentos.map(function(a){ return Object.assign({ va:true }, a); });
+        function suma(k){ return l.reduce(function(t,a){ return t + (a.va ? Math.max(0, +a[k] || 0) : 0); }, 0); }
+        function pinta(){
+          h.poner("<div class='fc'><img alt='Tu comida' src='" + f[0] + "'></div><h1>" + E(d.nombre) + "</h1><p class='sub'>" + E(d.consejo) + "</p>" +
+            "<div class='fk'><div><b>" + suma("calorias") + "</b><span>kcal</span></div><div><b>" + suma("proteina") + " g</b><span>Proteína</span></div><div><b>" + suma("carbos") + " g</b><span>Carbos</span></div><div><b>" + suma("grasas") + " g</b><span>Grasas</span></div></div>" +
+            "<section class='gl'><div class='gl-t'>Quita lo que no comiste</div><div class='gl-c'>" + l.map(function(a,i){ return "<button class='gl-f sin" + (a.va ? " si" : "") + "' aria-pressed='" + a.va + "' data-i='" + i + "'><span class='gl-x'>" + E(a.nombre) + "<small>" + (+a.gramos||0) + " g</small></span><span class='gl-v'>" + (+a.calorias||0) + "</span>" + window.IOS.V + "</button>"; }).join("") + "</div><div class='gl-n'>Es un cálculo aproximado por foto." + (d.quedan == null ? "" : d.quedan === 0 ? " Fue tu última foto de prueba." : " Te quedan " + d.quedan + (d.quedan === 1 ? " foto" : " fotos") + " de prueba.") + "</div></section>",
+            "<button class='bt'" + (suma("calorias") ? "" : " disabled") + ">Agregar a mi día</button>");
+          h.pie.firstChild.onclick = function(){
+            var n = window.db.getNutricion(_alumno.id, fecha); n.extras = n.extras || [];
+            n.extras.push({ nombre:E(d.nombre).slice(0,80), calorias:suma("calorias"), proteina:suma("proteina"), carbos:suma("carbos"), grasas:suma("grasas"), foto:f[1] });
+            window.db.saveNutricion(_alumno.id, fecha, n); h.cerrar(); window.init_nutricion(); window.mostrarToast("Agregado: " + suma("calorias") + " kcal");
+          };
+        }
+        h.cuerpo.addEventListener("click", function(e){ var b = e.target.closest("[data-i]"); if(!b) return; var y = h.cuerpo.scrollTop, a = l[+b.dataset.i]; a.va = !a.va; pinta(); h.cuerpo.scrollTop = y; });
+        pinta();
+      }, function(e){
+        if(!viva) return;
+        if(e.codigo === "limite"){ plus(h); return; }
+        h.poner("<div class='fc'><img alt='Tu comida' src='" + f[0] + "'></div><h1>No salió esta vez</h1><p class='sub'>" + E(e.message) + "</p>", "<button class='bt'>Anotarla a mano</button>");
+        h.pie.firstChild.onclick = function(){ h.cerrar(); abrirRegistroManual(); };
+      });
+    }, function(e){ window.mostrarToast(e.message); });
   }
-  function _ocultarOverlayEscaneo(){
-    var ov = document.getElementById("scan-overlay");
-    if(ov) ov.remove();
+  function plus(h){
+    var wa = String(window.db.config.WHATSAPP_COACH || "").replace(/\D/g,""), precio = window.db.config.PRECIO_PLUS;
+    h.poner("<h1>Ya probaste tus 3 fotos</h1><p class='sub'>Con FitApp Plus tomas foto de cada comida y se anota sola. Tu rutina, tu menú y anotar a mano siguen gratis.</p>" + (precio ? "<div class='fk' style='display:block'><b>" + window.IOS.esc(precio) + "</b></div>" : ""),
+      wa ? "<a class='bt' target='_blank' rel='noopener' href='https://wa.me/" + wa + "?text=" + encodeURIComponent("Hola, quiero FitApp Plus. Mi código: " + (_alumno.codigo||"")) + "'>Quiero Plus</a>" : "");
   }
 
   window._selDia = function(idx){
@@ -673,7 +599,7 @@
           '</div></div>' +
         '<div style="display:flex;gap:8px;">' + num("rm-kcal","Kcal") + num("rm-prot","Proteína g") + num("rm-carb","Carbos g") + num("rm-gras","Grasas g") + '</div>' +
         '<div style="font-size:12px;color:var(--text-secondary);margin:10px 0 16px;">Valores aproximados por porción. Cámbialos si tienes la etiqueta.</div>' +
-        '<button id="rm-guardar" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;">Registrar</button>' +
+        '<button id="rm-guardar" style="width:100%;height:52px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;">Registrar</button>' +
       '</div>';
     document.body.appendChild(modal);
     modal.addEventListener("click", function(e){ if(e.target === modal) modal.remove(); });

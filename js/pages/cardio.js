@@ -4,8 +4,6 @@
 (function(){
   "use strict";
 
-  var _cardio = { activo:false, pasos:0, pasosBase:0, umbral:11, ultimoPaso:0, inicio:null, interval:null };
-
   function fechaKey(){
     var d = new Date();
     return d.getFullYear() + "" + _pad(d.getMonth()+1) + "" + _pad(d.getDate());
@@ -62,7 +60,7 @@
       html += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;width:36px;">' +
         '<div style="font-size:10px;font-weight:600;color:' + (esHoy?"var(--accent-text)":"var(--text-muted)") + ';">' + (pasos>999?(Math.round(pasos/100)/10)+"k":(pasos||"—")) + '</div>' +
         '<div style="width:8px;background:var(--surface3);border-radius:4px;height:48px;display:flex;align-items:flex-end;">' +
-          '<div style="width:100%;border-radius:4px;background:' + (esHoy?"#C8E000":(pct>0?"rgba(200,224,0,0.4)":"transparent")) + ';height:' + Math.max(4,pct) + '%;transition:height .4s;"></div>' +
+          '<div style="width:100%;border-radius:4px;background:' + (esHoy?"var(--accent)":(pct>0?"rgba(var(--accent-rgb),0.4)":"transparent")) + ';height:' + Math.max(4,pct) + '%;transition:height .4s;"></div>' +
         '</div>' +
         '<div style="font-size:10px;color:var(--text-muted);">' + dias[d.getDay()] + '</div>' +
       '</div>';
@@ -72,7 +70,7 @@
   }
 
   window.init_cardio = function(){
-    if(_cardio.activo) _detenerContador(true); // venía de otra pantalla: guarda lo contado
+    window.Pasos.guardar();
     var header = document.getElementById("app-header");
     if(header){
       header.innerHTML =
@@ -93,7 +91,7 @@
       '<div id="pasos-hoy-display" style="font-size:52px;font-weight:900;color:var(--accent-text);letter-spacing:-2px;line-height:1;">' + pasosHoy.toLocaleString("es") + '</div>' +
       '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Meta: ' + meta.toLocaleString("es") + ' pasos · ' + pctObj + '%</div>' +
       '<div style="background:var(--surface3);border-radius:99px;height:8px;margin:14px 0 0;overflow:hidden;">' +
-        '<div style="width:'+pctObj+'%;height:100%;background:#C8E000;border-radius:99px;transition:width .6s;"></div>' +
+        '<div style="width:'+pctObj+'%;height:100%;background:var(--accent);border-radius:99px;transition:width .6s;"></div>' +
       '</div>' +
     '</div>';
 
@@ -117,20 +115,11 @@
         '<input id="pasos-input" type="number" inputmode="numeric" placeholder="0" style="flex:1;height:56px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-size:28px;font-weight:800;font-family:inherit;text-align:center;box-sizing:border-box;">' +
         '<span style="font-size:13px;color:var(--text-muted);flex-shrink:0;">pasos</span>' +
       '</div>' +
-      '<button id="btn-guardar-pasos" style="width:100%;height:48px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation;">Guardar pasos</button>' +
+      '<button id="btn-guardar-pasos" style="width:100%;height:48px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation;">Guardar pasos</button>' +
     '</div>';
 
-    // Contador en vivo con sensor real del teléfono
-    html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin:0 20px 12px;">' +
-      '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">Contar mientras camino</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Deja esta pantalla abierta y encendida mientras caminas. Es un conteo aproximado.</div>' +
-      '<div style="text-align:center;padding:16px 0;">' +
-        '<div id="pasos-vivo-numero" style="font-size:52px;font-weight:900;color:var(--accent-text);letter-spacing:-2px;line-height:1;">0</div>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">pasos en esta sesión</div>' +
-      '</div>' +
-      '<button id="btn-toggle-cardio" style="width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation;">▶ Iniciar conteo</button>' +
-      '<div id="sensor-info" style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:10px;">En iPhone te pedirá permiso de movimiento.</div>' +
-    '</div>';
+    // Conteo solo, mientras la app está abierta
+    html += "<section class='gl' style='margin-top:20px'><div class='gl-c'><button class='gl-f sin' role='switch' id='btn-toggle-cardio' aria-checked='" + window.Pasos.activo() + "'><span class='gl-x'>Contar mis pasos</span><span class='sw'></span></button></div><div class='gl-n'>Se enciende solo y cuenta mientras FitApp está abierta. Con la app cerrada, copia el número de Salud o Samsung Health.</div></section>";
 
     html += '</div>';
     document.getElementById("page-cardio").innerHTML = html;
@@ -145,7 +134,6 @@
     document.getElementById("btn-guardar-pasos").addEventListener("click", function(){
       var v = parseInt(document.getElementById("pasos-input").value, 10);
       if(!(v > 0 && v <= 100000)){ window.mostrarToast("Escribe un número de pasos válido"); return; }
-      if(_cardio.activo) _detenerContador(true);
       guardarPasos(v, "manual");
       window.mostrarToast(v.toLocaleString("es") + " pasos registrados");
       window.mostrarMedallasNuevas(window.db.checkMedallas(window.db.getAlumnoActual()));
@@ -153,68 +141,48 @@
     });
 
     document.getElementById("btn-toggle-cardio").addEventListener("click", function(){
-      if(_cardio.activo) _detenerContador(); else _iniciarContador();
+      var b = this, si = !window.Pasos.activo();
+      if(!si){ window.Pasos.parar(); b.setAttribute("aria-checked", "false"); return; }
+      window.Pasos.empezar(true).then(function(){ b.setAttribute("aria-checked", "true"); window.mostrarToast("Listo. Guarda el celular en el bolsillo y camina."); }, function(e){ window.mostrarToast(e.message); });
     });
   };
 
-  function _iniciarContador(){
-    function activar(){
-      _cardio.activo = true; _cardio.pasos = 0;
-      _cardio.pasosBase = getPasosHoy();
-      _cardio.ultimoPaso = 0; _cardio.inicio = Date.now();
-      var btn = document.getElementById("btn-toggle-cardio");
-      if(btn){ btn.textContent = "Detener conteo"; btn.style.background = "#FF453A"; btn.style.color = "#FFF"; }
-      window.addEventListener("devicemotion", _handleMotion);
-      if(navigator.vibrate) navigator.vibrate(100);
+  // ── CONTADOR ── sigue en cualquier pantalla de la app. Un paso es un pico del movimiento;
+  // solo cuenta desde 6 seguidos con ritmo de caminar, para no sumar golpes ni toques.
+  window.Pasos = (function(){
+    var on = false, sueltos = 0, racha = 0, ultimo = 0, media = 9.8, suave = 0, arriba = false;
+    function mover(e){
+      var a = e.accelerationIncludingGravity; if(!a || a.x === null) return;
+      var m = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z), t = Date.now(), d;
+      media += (m - media)*.02; suave += (m - media - suave)*.3;
+      if(!arriba && suave > .9){
+        arriba = true; d = t - ultimo;
+        if(d < 280) return;
+        racha = d < 1300 ? racha + 1 : 1; ultimo = t;
+        if(racha === 6) sueltos += 6; else if(racha > 6) sueltos++;
+        if(racha >= 6) ver();
+      } else if(arriba && suave < .2) arriba = false;
     }
-
-    if(typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function"){
-      DeviceMotionEvent.requestPermission().then(function(r){
-        if(r === "granted"){
-          var info = document.getElementById("sensor-info");
-          if(info){ info.textContent = "Sensor de movimiento activo"; info.style.color = "rgba(48,209,88,0.7)"; }
-          activar();
-        } else {
-          window.mostrarToast && window.mostrarToast("Permiso denegado. Ve a Ajustes → Safari → Movimiento y orientación.");
-        }
-      }).catch(function(){ activar(); });
-    } else if(window.DeviceMotionEvent){
-      activar();
-    } else {
-      window.mostrarToast && window.mostrarToast("Tu dispositivo no soporta esta función. Usa registro manual.");
+    function ver(){ ["pasos-hoy-display","pasos-inicio"].forEach(function(id){ var x = document.getElementById(id); if(x) x.textContent = (getPasosHoy() + sueltos).toLocaleString("es-EC"); }); if(sueltos >= 25) guardar(); }
+    function guardar(){ if(!sueltos) return; var n = sueltos; sueltos = 0; guardarPasos(getPasosHoy() + n, "sensor"); }
+    function escuchar(){ if(on) return; on = true; window.addEventListener("devicemotion", mover); }
+    function recuerda(v){ try { localStorage.setItem("fitapp_pasos_on", v ? "1" : "0"); } catch(e){} marca(); }
+    function marca(){ var x = document.getElementById("pasos-et"); if(x) x.textContent = on ? "Pasos, contando" : "Pasos"; }
+    function empezar(){
+      var D = window.DeviceMotionEvent;
+      if(!D || !matchMedia("(pointer:coarse)").matches) return Promise.reject(new Error("Este equipo no tiene sensor de movimiento."));
+      var p = typeof D.requestPermission === "function" ? D.requestPermission() : Promise.resolve("granted");
+      return p.then(function(x){ if(x !== "granted"){ recuerda(0); throw new Error("Falta el permiso de movimiento."); } escuchar(); recuerda(1); }, function(){ throw new Error("Toca otra vez para dar el permiso."); });
     }
-  }
-
-  function _handleMotion(e){
-    if(!_cardio.activo) return;
-    var acc = e.accelerationIncludingGravity;
-    if(!acc) return;
-    var mag = Math.sqrt((acc.x||0)*(acc.x||0)+(acc.y||0)*(acc.y||0)+(acc.z||0)*(acc.z||0));
-    var ahora = Date.now();
-    if(mag > _cardio.umbral && (ahora - _cardio.ultimoPaso) > 300){
-      _cardio.pasos++;
-      _cardio.ultimoPaso = ahora;
-      // Actualizar contador de sesión
-      var elVivo = document.getElementById("pasos-vivo-numero");
-      if(elVivo) elVivo.textContent = _cardio.pasos;
-      // Actualizar display principal en tiempo real (base + sesión)
-      var elTotal = document.getElementById("pasos-hoy-display");
-      if(elTotal) elTotal.textContent = (_cardio.pasosBase + _cardio.pasos).toLocaleString("es");
-    }
-  }
-
-  function _detenerContador(callado){
-    _cardio.activo = false;
-    window.removeEventListener("devicemotion", _handleMotion);
-    var btn = document.getElementById("btn-toggle-cardio");
-    if(btn){ btn.textContent = "▶ Iniciar conteo"; btn.style.background = "#C8E000"; btn.style.color = "#1C1C1E"; }
-    var durMin = Math.round((Date.now()-(_cardio.inicio||Date.now()))/60000);
-    var total = _cardio.pasosBase + _cardio.pasos;
-    if(_cardio.pasos > 0) guardarPasos(total, "sensor");
-    if(callado) return;
-    var display = document.getElementById("pasos-hoy-display");
-    if(display) display.textContent = total.toLocaleString("es");
-    window.mostrarToast(_cardio.pasos > 0 ? _cardio.pasos + " pasos en " + durMin + " min guardados" : "No se detectaron pasos. ¿Tu teléfono tiene sensor de movimiento?");
-    if(navigator.vibrate) navigator.vibrate([100,50,100]);
-  }
+    document.addEventListener("visibilitychange", function(){ if(document.hidden && window.ALUMNO_ID) guardar(); });
+    return { empezar:empezar, guardar:guardar, activo:function(){ return on; },
+      parar:function(){ guardar(); on = false; window.removeEventListener("devicemotion", mover); recuerda(0); },
+      // Arranca solo desde el registro, salvo que la persona lo apague. En iPhone hace falta un toque para el permiso
+      reanudar:function(){
+        try { if(localStorage.getItem("fitapp_pasos_on") === "0") return; } catch(e){ return; }
+        empezar().catch(function(){
+          if(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function" && localStorage.getItem("fitapp_pasos_on") !== "0") document.addEventListener("click", function(){ if(!on) empezar().catch(function(){}); }, { once:true });
+        });
+      } };
+  })();
 })();

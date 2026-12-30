@@ -59,12 +59,12 @@
         "</div>" +
         // barra de volumen
         "<div style='height:8px;background:var(--surface3);border-radius:99px;overflow:hidden;margin-bottom:6px;'>" +
-          "<div style='height:100%;width:" + pct + "%;background:" + (si === 3 ? "var(--accent)" : "rgba(200,224,0,0.45)") + ";border-radius:99px;transition:width .6s;'></div>" +
+          "<div style='height:100%;width:" + pct + "%;background:" + (si === 3 ? "var(--accent)" : "rgba(var(--accent-rgb),0.45)") + ";border-radius:99px;transition:width .6s;'></div>" +
         "</div>" +
         // cuadritos de días
         "<div style='display:flex;gap:4px;'>" +
         sem.dias.map(function(dia, di){
-          var color = dia.num ? "var(--accent)" : dia.esHoy ? "rgba(200,224,0,0.2)" : "var(--surface3)";
+          var color = dia.num ? "var(--accent)" : dia.esHoy ? "rgba(var(--accent-rgb),0.2)" : "var(--surface3)";
           return "<div style='flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;'>" +
             "<div style='width:100%;height:22px;border-radius:5px;background:" + color + ";'></div>" +
             "<span style='font-size:11px;font-weight:600;color:var(--text-secondary);'>" + DIAS_L[di] + "</span>" +
@@ -90,7 +90,7 @@
             var setsInfo = seriesHechas(ej).length
               ? seriesHechas(ej).map(function(s){
                   var kgD = kgToDisplay(s.kg || 0);
-                  return '<span style="display:inline-block;padding:3px 8px;background:rgba(200,224,0,0.1);border-radius:6px;font-size:11px;font-weight:700;color:var(--accent-text);margin:2px;">' +
+                  return '<span style="display:inline-block;padding:3px 8px;background:rgba(var(--accent-rgb),0.1);border-radius:6px;font-size:11px;font-weight:700;color:var(--accent-text);margin:2px;">' +
                     (s.reps || "—") + ' reps × ' + kgD + ' ' + unitLabel() + '</span>';
                 }).join("")
               : '<span style="font-size:11px;color:var(--text-muted);">No hiciste series de este ejercicio</span>';
@@ -141,20 +141,15 @@
     var horasTotal= registros.reduce(function(s, r){ return s + (+r.duracion_min || 0); }, 0);
     var unit      = getUnit();
 
-    var html = "<div style='padding-top:4px;'>";
+    var html = "<div style='padding-top:12px;'>" + window.Accesos.html("progreso");
 
     // Stats chips
     var rachaVal = window.db.calcularRacha(alumno.id);
     html += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 20px;'>" +
-      chip(regsMes.length, "Este mes", "📅", "#C8E000") +
+      chip(regsMes.length, "Este mes", "📅", "var(--accent)") +
       chip(rachaVal, rachaVal === 1 ? "Entreno en racha" : "Entrenos en racha", "", "#FF9F0A") +
       chip(Math.floor(horasTotal / 60) + "h " + (horasTotal % 60) + "m", "Horas totales", "", "#60A5FA") +
       chip(registros.length, "Entrenamientos", "", "#A78BFA") +
-    "</div>";
-
-    // Botón fotos
-    html += "<div style='padding:0 20px 16px;'>" +
-      "<button id='btn-ir-fotos-evo' style='width:100%;height:44px;background:rgba(200,224,0,0.08);color:var(--accent-text);border:1px solid rgba(200,224,0,0.2);border-radius:50px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;'>Ver fotos de progreso</button>" +
     "</div>";
 
     // Sección peso con toggle kg/lbs
@@ -213,7 +208,7 @@
     var tipos = Object.keys(tiposMap);
     if(tipos.length > 1){
       var totalRegs = registros.length || 1;
-      var TIPO_COLORS = { Push:"#C8E000", Pull:"#34C759", Legs:"#FF9F0A", Upper:"#5AC8FA", Lower:"#AF52DE", "Full Body":"#FF375F", Cardio:"#FF6B35", Core:"#30D158", HIIT:"#FF453A", Otros:"var(--text-muted)" };
+      var TIPO_COLORS = { Push:"var(--accent)", Pull:"#34C759", Legs:"#FF9F0A", Upper:"#5AC8FA", Lower:"#AF52DE", "Full Body":"#FF375F", Cardio:"#FF6B35", Core:"#30D158", HIIT:"#FF453A", Otros:"var(--text-muted)" };
       html += "<div style='padding:0 20px 20px;'>" +
         "<div style='font-size:18px;font-weight:700;color:var(--text);margin-bottom:14px;'>Entrenos por tipo</div>" +
         "<div style='display:flex;flex-direction:column;gap:10px;'>";
@@ -271,7 +266,6 @@
 
     window.FITAPP_GRAFICA.peso(document.getElementById("grafica-peso"), pesos, { convertir:function(k){ return Math.round(kgToDisplay(k)*10)/10; }, unidad:unitLabel(), animar:true });
 
-    document.getElementById("btn-ir-fotos-evo").addEventListener("click", function(){ window.irAPagina("fotos"); });
 
     document.getElementById("unit-kg").addEventListener("click", function(){ setUnit("kg"); window.init_evolucion(); });
     document.getElementById("unit-lbs").addEventListener("click", function(){ setUnit("lbs"); window.init_evolucion(); });

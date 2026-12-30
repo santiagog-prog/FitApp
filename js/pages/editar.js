@@ -49,7 +49,7 @@
             [["perdida_grasa","Perder grasa"],["ganancia_muscular","Ganar músculo"],["mantenimiento","Mantenerme"]].map(function(par){
               var obj = par[0];
               var sel = alumno.objetivo === obj;
-              return "<button class='ed-obj-btn' data-obj='" + obj + "' style='padding:7px 14px;border-radius:50px;border:1.5px solid " + (sel?"#C8E000":"var(--border)") + ";background:" + (sel?"#C8E000":"var(--surface)") + ";color:" + (sel?"#1C1C1E":"var(--text)") + ";font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;'>" + par[1] + "</button>";
+              return "<button class='ed-obj-btn' data-obj='" + obj + "' style='padding:7px 14px;border-radius:50px;border:1.5px solid " + (sel?"var(--accent)":"var(--border)") + ";background:" + (sel?"var(--accent)":"var(--surface)") + ";color:" + (sel?"#1C1C1E":"var(--text)") + ";font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;'>" + par[1] + "</button>";
             }).join("") +
           "</div>" +
         "</div>"
@@ -61,7 +61,7 @@
           "<div style='display:flex;align-items:center;gap:12px;margin-bottom:12px;'>" +
             "<input id='ed-nuevo-peso' type='number' inputmode='decimal' placeholder='kg' " +
               "style='flex:1;height:48px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;text-align:center;font-size:20px;font-weight:700;color:var(--text);font-family:inherit;outline:none;'>" +
-            "<button id='ed-btn-peso' style='height:48px;padding:0 20px;background:#C8E000;color:#1C1C1E;border:none;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;'>Guardar</button>" +
+            "<button id='ed-btn-peso' style='height:48px;padding:0 20px;background:var(--accent);color:#1C1C1E;border:none;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;'>Guardar</button>" +
           "</div>" +
           (pesos.length > 0
             ? "<div style='font-size:12px;color:var(--text-muted);'>Último registro: " + ultimoPeso + " kg</div>"
@@ -71,7 +71,7 @@
 
       // Botón guardar todo
       "<div style='padding:0 16px 16px;'>" +
-        "<button id='ed-btn-guardar' style='width:100%;height:52px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 4px 16px rgba(168,188,0,0.28);'>" +
+        "<button id='ed-btn-guardar' style='width:100%;height:52px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 4px 16px rgba(168,188,0,0.28);'>" +
           "Guardar cambios" +
         "</button>" +
       "</div>" +
@@ -94,8 +94,8 @@
         objSeleccionado = this.getAttribute("data-obj");
         page().querySelectorAll(".ed-obj-btn").forEach(function(b){
           var s = b.getAttribute("data-obj") === objSeleccionado;
-          b.style.background = s ? "#C8E000" : "var(--surface)";
-          b.style.borderColor = s ? "#C8E000" : "var(--border)";
+          b.style.background = s ? "var(--accent)" : "var(--surface)";
+          b.style.borderColor = s ? "var(--accent)" : "var(--border)";
           b.style.color = s ? "#1C1C1E" : "var(--text)";
         });
       });

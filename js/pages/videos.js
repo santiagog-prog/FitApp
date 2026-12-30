@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════
-// videos.js — 3 secciones con scroll horizontal
+// videos.js — ejercicios por músculo, y videos del entrenador si los hay
 // ════════════════════════════════════════════════════════════
 (function(){
   "use strict";
@@ -10,7 +10,7 @@
   }
 
   function renderVideoCard(v){
-    var thumb = v.url ? ytThumb(v.url) : null;
+    var thumb = v.foto || (v.url ? ytThumb(v.url) : null);
     var safeTit = (v.titulo||v.nombre||"").replace(/'/g,"");
     return '<div class="video-card" onclick="window.abrirVideoPlayer(\'' + (v.url||"") + '\',\'' + safeTit + '\')">' +
       '<div class="video-thumb">' +
@@ -39,56 +39,42 @@
     '</div>';
   }
 
-  window.abrirVideoPlayer = function(url, titulo){
-    if(!url){ window.mostrarToast("Este video aún no tiene enlace"); return; }
-    var ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
-    var embedUrl= ytMatch ? "https://www.youtube.com/embed/" + ytMatch[1] + "?autoplay=1&rel=0" : null;
+  // Biblioteca: los ejercicios divididos por el músculo que trabajan
+  var filtro = "";
+  function biblioteca(rutina){
+    var mios = {}; if(rutina) rutina.dias.forEach(function(d){ (d.ejercicios||[]).forEach(function(e){ mios[window.Demo.base(e.nombre)] = 1; }); });
+    var G = window.Tecnica.porMusculo();
+    return "<div class='bm-f' role='group' aria-label='Elige un músculo'>" + [""].concat(window.Tecnica.ORDEN).map(function(m){
+        return "<button data-m='" + m + "' aria-pressed='" + (m === filtro) + "'>" + (m || "Todos") + "</button>"; }).join("") + "</div>" +
+      G.map(function(g){
+        return "<section class='bm' data-m='" + g.musculo + "'" + (filtro && filtro !== g.musculo ? " hidden" : "") + "><h2>" + g.musculo + (g.donde ? "<small>" + g.donde + "</small>" : "") + "</h2><div class='bm-g'>" +
+          g.ejercicios.map(function(n){ var d = window.Demo.de(n); return "<button class='bm-c' data-n='" + n + "'>" + (d ? "<img src='" + d.foto + "' alt='' loading='lazy' width='400' height='300'>" : "") + "<b>" + n + "</b>" + (mios[n] ? "<span>En tu rutina</span>" : "") + "</button>"; }).join("") +
+        "</div></section>"; }).join("");
+  }
+  function conectar(p){
+    p.onclick = function(ev){
+      var b = ev.target.closest(".bm-f button"), c = ev.target.closest(".bm-c");
+      if(c){ var dm = window.Demo.de(c.dataset.n); if(dm) window.abrirModalVideo(dm.url, c.dataset.n); else window.IOS.hoja(window.Tecnica.html(c.dataset.n), { titulo:c.dataset.n }); return; }
+      if(!b) return; filtro = b.dataset.m;
+      p.querySelectorAll(".bm-f button").forEach(function(x){ x.setAttribute("aria-pressed", x === b); });
+      p.querySelectorAll(".bm").forEach(function(s){ s.hidden = !!filtro && s.dataset.m !== filtro; });
+      b.scrollIntoView({ inline:"center", block:"nearest", behavior:"smooth" });
+    };
+  }
 
-    var modal = document.createElement("div");
-    modal.id  = "modal-video";
-    modal.innerHTML =
-      '<div class="mv-box">' +
-        '<div class="mv-head">' +
-          '<span>' + titulo + '</span>' +
-          '<button class="mv-close" aria-label="Cerrar">×</button>' +
-        '</div>' +
-        (embedUrl
-          ? '<div class="mv-frame-wrap"><iframe src="' + embedUrl + '" allowfullscreen allow="autoplay"></iframe></div>'
-          : '<div style="text-align:center;padding:40px;"><a href="' + url + '" target="_blank" style="color:#C8E000;font-size:15px;">Abrir video →</a></div>'
-        ) +
-      '</div>';
-
-    modal.addEventListener("click", function(e){
-      if(e.target===modal || e.target.classList.contains("mv-close")) modal.remove();
-    });
-    document.body.appendChild(modal);
-  };
-
-  // compatibilidad con shared.js
-  window.abrirModalVideo = window.abrirVideoPlayer;
+  // El reproductor vive en shared.js
+  window.abrirVideoPlayer = function(url, titulo){ window.abrirModalVideo(url, titulo); };
 
   window.init_videos = function(){
     var header = document.getElementById("app-header");
     header.innerHTML =
       "<div class='ah-top'><div></div><div class='ah-icons'></div></div>" +
-      "<div class='ah-subtitle'>Contenido</div>" +
-      "<div class='ah-title'>Videos</div>";
+      "<div class='ah-subtitle'>Por músculo</div>" +
+      "<div class='ah-title'>Ejercicios</div>";
 
     var alumno   = window.db.getAlumnoPorId(window.ALUMNO_ID);
     var rutina   = alumno ? window.db.getRutinaPorId(alumno.rutina_id) : null;
     var gymInfo  = window.db.getGymInfo() || {};
-
-    // Sección 1: Técnica
-    var videosEj = [];
-    if(rutina){
-      rutina.dias.forEach(function(dia){
-        if(dia.ejercicios) dia.ejercicios.forEach(function(ej){
-          if(ej.video_url){
-            videosEj.push({ titulo:ej.nombre, subtitulo:ej.grupo||"", url:ej.video_url });
-          }
-        });
-      });
-    }
 
     // Sección 2: Educativos
     var videosEdu = gymInfo.videos_educativos || [];
@@ -97,11 +83,11 @@
     var videosRec = gymInfo.videos_recetas || [];
 
     var html = "<div style='padding-top:8px;padding-bottom:20px;'>";
-    html += renderSeccion("Técnica de ejercicios",  "Cómo hacer bien cada movimiento",   videosEj,  "Aún no hay videos.");
+    html += biblioteca(rutina);
     if(videosEdu.length) html += renderSeccion("Aprende",                "Nutrición, progreso y hábitos",      videosEdu, "Próximamente videos educativos de tu coach.");
     if(videosRec.length) html += renderSeccion("Recetas fit",            "Hamburguesas, pizzas y snacks sanos",videosRec, "Próximamente recetas.");
     html += "</div>";
 
-    document.getElementById("page-videos").innerHTML = html;
+    var p = document.getElementById("page-videos"); p.innerHTML = html; conectar(p);
   };
 })();

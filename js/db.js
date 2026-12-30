@@ -9,10 +9,12 @@
   var CFG = window.FITAPP_CONFIG || {};
   var SUPABASE_URL = (CFG.SUPABASE_URL||"").replace(/\/+$/,"");
   var SUPABASE_KEY = CFG.SUPABASE_KEY||"";
-  var VISION_URL = "";
+  var VISION_URL = CFG.IA ? SUPABASE_URL+"/functions/v1/ia" : "";
   var BASE = SUPABASE_URL + "/rest/v1", AUTH = SUPABASE_URL + "/auth/v1", STORAGE = SUPABASE_URL + "/storage/v1/object";
 
   // ── ALMACÉN LOCAL ──────────────────────────────────────────
+  var _mia=null;
+  function firmaDia(d){ return (d.ejercicios||[]).map(function(e){ return e.nombre; }).join("|"); }
   var LS = "fitapp_";
   function lsGet(k){ try{ return JSON.parse(localStorage.getItem(LS+k)); }catch(e){ return null; } }
   function lsSet(k,v){ try{ localStorage.setItem(LS+k,JSON.stringify(v)); return true; }catch(e){ return false; } }
@@ -518,7 +520,23 @@
 
     // ── RUTINAS ──────────────────────────────────────────────
     getRutinas: function(){ return C.rutinas.slice(); },
-    getRutinaPorId: function(id){ return C.rutinas.find(function(r){ return r.id===id; })||null; },
+    // En el teléfono del alumno, encima van los ejercicios que él mismo cambió
+    getRutinaPorId: function(id){
+      var r=C.rutinas.find(function(r){ return r.id===id; })||null, m=r&&window.ALUMNO_ID&&(C.datos[window.ALUMNO_ID]||{}).mi_rutina;
+      if(!m) return r;
+      if(_mia && _mia.r===r && _mia.m===m) return _mia.v;
+      _mia={ r:r, m:m, v:Object.assign({},r,{ dias:(r.dias||[]).map(function(d){
+        var c=m[r.id+"_"+d.numero]; return c&&c.firma===firmaDia(d)?Object.assign({},d,{ejercicios:c.ejercicios}):d; }) }) };
+      return _mia.v;
+    },
+    miDiaCambiado: function(rutinaId, numero){ return !!((C.datos[window.ALUMNO_ID]||{}).mi_rutina||{})[rutinaId+"_"+numero]; },
+    guardarMiDia: function(rutinaId, numero, ejercicios){
+      var r=C.rutinas.find(function(r){ return r.id===rutinaId; }), d=r&&(r.dias||[]).find(function(d){ return d.numero===numero; });
+      if(!d) return;
+      var m=Object.assign({},(C.datos[window.ALUMNO_ID]||{}).mi_rutina);
+      if(ejercicios) m[rutinaId+"_"+numero]={ firma:firmaDia(d), ejercicios:ejercicios }; else delete m[rutinaId+"_"+numero];
+      this.setDato(window.ALUMNO_ID,"mi_rutina",m);
+    },
     saveRutina: function(r){
       r=limpiar(r);
       var idx=C.rutinas.findIndex(function(x){ return x.id===r.id; });
@@ -547,12 +565,17 @@
     // Meta diaria: la que puso el coach o la de siempre
     metaDe: function(alumnoId, tipo){
       var o=C.objetivos.find(function(x){ return x.tipo===tipo; });
-      return (o&&+o.meta)||{ pasos:8000, agua:2000 }[tipo]||0;
+      var m=tipo==="pasos"&&(C.datos[alumnoId]||{}).meta_pasos;
+      return (o&&+o.meta)||+m||{ pasos:7000, agua:2000 }[tipo]||0;
     },
 
     // ── PLANES ───────────────────────────────────────────────
     getPlanes: function(){ return C.planes.slice(); },
-    getPlanPorId: function(id){ return C.planes.find(function(p){ return p.id===id; })||null; },
+    // En el teléfono del alumno manda la comida de su última encuesta
+    getPlanPorId: function(id){
+      var p=C.planes.find(function(p){ return p.id===id; })||null, d=window.ALUMNO_ID&&C.datos[window.ALUMNO_ID], m=d&&d.mi_comida;
+      return m&&m.plan&&m.fecha>((d.intake||{}).fecha_intake||"")?m.plan:p;
+    },
     savePlan: function(p){
       p=limpiar(p);
       var idx=C.planes.findIndex(function(x){ return x.id===p.id; });
@@ -620,9 +643,18 @@
 
     // ── NUTRICIÓN ────────────────────────────────────────────
     getNutricion: function(alumnoId, fecha){
-      return C.nutricion[fecha]
+      var d=C.nutricion[fecha]
         ?JSON.parse(JSON.stringify(C.nutricion[fecha]))
         :{opciones:{},comidos:{},agua:0,alimentos:[],extras:[],suplementos:{},reemplazos:{}};
+      var a=window.ALUMNO_ID&&this.getAlumnoPorId(alumnoId), p=a&&this.getPlanPorId(a.plan_alimentacion_id);
+      // Cada día sale otro plato, hasta que la persona elige o marca algo
+      if(p) (p.comidas||[]).forEach(function(c,i){
+        var n=(c.opciones||[]).length; if(!d.opciones) d.opciones={};
+        if(!n||(d.opciones[i]!=null&&d.opciones[i]<n)) return;
+        var tocado=Object.keys(d.comidos||{}).some(function(k){ return k.indexOf(i+"_")===0; });
+        d.opciones[i]=tocado?0:Math.round(Date.parse(fecha+"T00:00Z")/864e5+3)%n;
+      });
+      return d;
     },
     saveNutricion: function(alumnoId, fecha, datos){
       datos=limpiar(datos);
@@ -756,19 +788,15 @@
     // ── VISIÓN IA (escaneo de comida) ─────────────────────────
     // Requiere una función serverless con la OpenAI API key.
     // Configura VISION_URL arriba cuando tengas el endpoint.
-    escanearComidaIA: function(file){
-      if(!VISION_URL){
-        return Promise.reject(new Error("El escaneo IA no está configurado. Contacta al administrador."));
-      }
-      var fd=new FormData();
-      fd.append("file",file);
-      return fetch(VISION_URL,{method:"POST",body:fd})
-        .then(function(r){
-          return r.json().then(function(data){
-            if(!r.ok) throw new Error(data.error||"Error al analizar la imagen");
-            return data;
-          });
-        });
+    // foto: JPEG en base64. Devuelve { nombre, calorias, ..., quedan } o falla con código "limite"
+    escanearComidaIA: function(foto){ return this._ia({foto:foto}); },
+    // Responde ya las preguntas pendientes de este alumno
+    responderAhora: function(){ return VISION_URL ? this._ia({}) : Promise.reject(fallo("sin_config")); },
+    _ia: function(cuerpo){
+      return token().then(function(t){
+        return fetch(VISION_URL,{method:"POST",headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify(cuerpo)})
+          .catch(function(){ throw fallo("red","Sin conexión. Intenta de nuevo."); });
+      }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ if(!r.ok) throw fallo(d.codigo||"ia", d.error||"No pudimos responder ahora."); return d; }); });
     },
 
     // ── FOOD SCANS ───────────────────────────────────────────

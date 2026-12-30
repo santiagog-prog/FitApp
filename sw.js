@@ -2,7 +2,7 @@
 // Strategy: pre-cache app shell on install, stale-while-revalidate for assets,
 // network-first for navigation. Works offline indefinitely.
 
-var CACHE = "fitapp-shell-v20261229k";
+var CACHE = "fitapp-shell-v20261230a";
 
 // App shell — files that must be available offline
 var SHELL = [
@@ -17,6 +17,13 @@ var SHELL = [
   "./intake.html",
   "./js/diagnostico.js",
   "./js/grafica.js",
+  "./js/demos.js",
+  "./js/tecnica.js",
+  "./js/ios.js",
+  "./js/comida.js",
+  "./js/gimnasios.js",
+  "./js/asesor.js",
+  "./styles/ios.css",
   "./js/config.js",
   "./js/db.js",
   "./js/shared.js",
@@ -65,7 +72,7 @@ self.addEventListener("activate", function(event){
   event.waitUntil(
     caches.keys().then(function(keys){
       return Promise.all(
-        keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); })
+        keys.filter(function(k){ return k !== CACHE && k !== "fitapp-videos-1"; }).map(function(k){ return caches.delete(k); })
       );
     }).then(function(){ return self.clients.claim(); })
   );
@@ -82,6 +89,24 @@ self.addEventListener("fetch", function(event){
 
   // Let cross-origin requests (Railway API, Unsplash, Google Fonts, YouTube) go straight to network
   if(url.indexOf(self.location.origin) === -1) return;
+
+  // Demostraciones: se guardan al verlas. iPhone pide el video por partes, así que se le responde por partes
+  if(/\.mp4$/.test(url.split("?")[0])){
+    event.respondWith(caches.open("fitapp-videos-1").then(function(c){
+      return c.match(url).then(function(g){
+        return g || fetch(url).then(function(r){ if(r.status === 200) c.put(url, r.clone()); return r; });
+      });
+    }).then(function(r){
+      var m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") || "");
+      if(!m || r.status !== 200) return r;
+      return r.arrayBuffer().then(function(b){
+        var a = +m[1], z = m[2] ? Math.min(+m[2], b.byteLength - 1) : b.byteLength - 1;
+        if(a > z) return new Response("", { status:416, headers:{ "Content-Range":"bytes */" + b.byteLength } });
+        return new Response(b.slice(a, z + 1), { status:206, headers:{ "Content-Type":"video/mp4", "Accept-Ranges":"bytes", "Content-Length":String(z - a + 1), "Content-Range":"bytes " + a + "-" + z + "/" + b.byteLength } });
+      });
+    }));
+    return;
+  }
 
   // Navigation requests (loading HTML pages): network first, fallback to cached shell
   if(req.mode === "navigate"){

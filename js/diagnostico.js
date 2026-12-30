@@ -296,9 +296,16 @@
     var cod = codigo.slice(0,4) + "-" + codigo.slice(4);
     document.getElementById("top").style.display = "none";
     pon("<div style='margin:auto 0;text-align:center'><h1>Listo, <span class='lima' id='nf'></span></h1><p>Guarda tu código. Con él entras desde otro teléfono.</p><div class='codigo'>" + cod + "</div><button class='btn gris' id='copiar'>Guardar mi código</button></div>" +
-      "<div class='pie'><button class='btn' id='ya'>Ver mi entreno</button></div>");
+      "<div class='pie'><p style='text-align:center;margin:0 0 12px;font-size:15px'>Desde ahora contamos tus pasos con la app abierta. Si tu iPhone pide permiso, toca Permitir.</p><button class='btn' id='ya'>Ver mi entreno</button></div>");
     el("nf").textContent = nom.split(" ")[0];
-    el("ya").onclick = function(){ location.replace("alumno/index.html"); };
+    // Los pasos empiezan a contar desde aquí. iPhone pide el permiso con este toque
+    el("ya").onclick = function(){
+      var D = window.DeviceMotionEvent, sigue = function(){ location.replace("alumno/index.html"); };
+      function guarda(v){ try { localStorage.setItem("fitapp_pasos_on", v); } catch(e){} }
+      if(!D || !matchMedia("(pointer:coarse)").matches) return sigue();
+      if(typeof D.requestPermission !== "function"){ guarda("1"); return sigue(); }
+      D.requestPermission().then(function(x){ guarda(x === "granted" ? "1" : "0"); sigue(); }, sigue);
+    };
     el("copiar").onclick = function(){
       var t = "Mi código de FitApp: " + cod, b = this;
       if(navigator.share) return navigator.share({ text:t }).catch(function(){});

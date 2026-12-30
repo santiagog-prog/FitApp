@@ -23,7 +23,7 @@
       "<div id='ay-r' class='ay-r' role='status' hidden></div>" +
       "<textarea id='ay-t' maxlength='500' rows='3' aria-label='Tu pregunta' placeholder='Escribe tu duda'></textarea>" +
       "<button class='btn-av' id='ay-ok'>Preguntar</button>" +
-      "<small class='ay-n'>Responde una IA, casi siempre en menos de 1 hora.</small>" +
+      "<small class='ay-n'>" + (window.db.escanerActivo ? "Responde una IA con los datos de tu plan. Tarda unos segundos." : "Responde una IA, casi siempre en menos de 1 hora.") + "</small>" +
       "<div id='ay-l'></div><button class='av-no' data-cerrar>Cerrar</button></div>";
     document.body.appendChild(m);
     var r = m.querySelector("#ay-r"), t = m.querySelector("#ay-t"), ok = m.querySelector("#ay-ok");
@@ -37,7 +37,11 @@
       if(t.value.trim().length < 3){ t.focus(); return; }
       ok.disabled = true; ok.textContent = "Enviando...";
       window.db.preguntar(t.value.trim(), sobre).then(function(x){
-        if(x === "ok"){ t.value = ""; decir("Recibida. Te respondemos aquí mismo."); lista(); }
+        if(x === "ok"){
+          t.value = ""; r.hidden = true; lista();
+          // Con la IA publicada responde en segundos; si no, llega más tarde como aviso
+          return window.db.responderAhora().then(lista, function(){ decir("Recibida. Te respondemos aquí mismo."); });
+        }
         else decir(x === "limite" ? "Llegaste al máximo de preguntas por hoy." : "No se pudo enviar. Intenta otra vez.");
       }, function(e){ decir(e.codigo === "red" ? "Sin conexión. Intenta otra vez." : "No se pudo enviar. Intenta otra vez."); })
       .then(function(){ ok.disabled = false; ok.textContent = "Preguntar"; });

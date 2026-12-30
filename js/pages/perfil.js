@@ -34,7 +34,7 @@
         "<div class='perfil-nombre'>" + alumno.nombre + " " + (alumno.apellido||"") + "</div>" +
         "<div class='perfil-codigo'>Código: " + alumno.codigo + "</div>" +
         "<div style='display:flex;gap:8px;justify-content:center;margin-top:10px;'>" +
-          "<span style='background:rgba(200,224,0,.2);color:var(--accent-text);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + ({ perdida_grasa:"Perder grasa", ganancia_muscular:"Ganar músculo", mantenimiento:"Mantenerme" }[alumno.objetivo] || alumno.objetivo || "Sin objetivo") + "</span>" +
+          "<span style='background:rgba(var(--accent-rgb),.2);color:var(--accent-text);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + ({ perdida_grasa:"Perder grasa", ganancia_muscular:"Ganar músculo", mantenimiento:"Mantenerme" }[alumno.objetivo] || alumno.objetivo || "Sin objetivo") + "</span>" +
           "<span style='background:var(--surface2);color:var(--text-secondary);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + (alumno.nivel||"") + "</span>" +
         "</div>" +
       "</div>";

@@ -13,24 +13,23 @@
   "use strict";
 
   window.abrirModalVideo = function(url, titulo){
-    if(!url) return;
-    var embed = window.db.ytEmbed(url);
-    var modal = document.createElement("div");
-    modal.id = "modal-video";
-    if(embed){
-      modal.innerHTML =
-        "<div class='mv-box'>" +
-        "<div class='mv-head'><span>" + (titulo || "Vídeo técnico") + "</span><button class='mv-close'>×</button></div>" +
-        "<div class='mv-frame-wrap'><iframe src='" + embed + "?autoplay=1&rel=0' allowfullscreen allow='autoplay'></iframe></div>" +
-        "</div>";
-    } else {
-      modal.innerHTML =
-        "<div class='mv-box'>" +
-        "<div class='mv-head'><span>" + (titulo || "Vídeo técnico") + "</span><button class='mv-close'>×</button></div>" +
-        "<div style='text-align:center;padding:40px;'><a href='" + url + "' target='_blank' rel='noopener' style='color:#E8F500;font-size:16px;'>Abrir vídeo en nueva pestaña →</a></div>" +
-        "</div>";
+    if(!url){ window.mostrarToast("Este video aún no tiene enlace"); return; }
+    var propio = /\.mp4($|\?)/i.test(url), embed = !propio && window.db.ytEmbed(url), nom = titulo || "Técnica";
+    var e = window.FITAPP_GEN && window.FITAPP_GEN.porNombre(nom);
+    var d = window.Demo && window.Demo.de(nom);
+    // Demostración propia: hoja con el movimiento en bucle y cómo hacerlo
+    if(propio && window.IOS && window.Demo){
+      var h = window.IOS.hoja(window.Demo.html(d && d.url === url ? d : { url:url, foto:"" }, nom) + (window.Tecnica && window.Tecnica.html(nom) || (e ? "<div class='dm-t'><b>" + e.grupo + "</b><p>" + e.nota + "</p></div>" : "")), { titulo:nom });
+      window.Demo.jugar(h.cuerpo); return;
     }
-    modal.addEventListener("click", function(e){ if(e.target === modal || e.target.classList.contains("mv-close")) modal.remove(); });
+    var modal = document.createElement("div"), caja = document.createElement("div");
+    modal.id = "modal-video"; caja.className = "mv-box";
+    caja.innerHTML = "<div class='mv-head'><span></span><button class='mv-close' aria-label='Cerrar'>×</button></div>" +
+      (propio ? "<video class='mv-v' autoplay loop muted playsinline controls></video>" : embed ? "<div class='mv-frame-wrap'><iframe allowfullscreen allow='autoplay'></iframe></div>" : "<div style='text-align:center;padding:40px;'><a target='_blank' rel='noopener' style='color:var(--accent);font-size:16px;'>Abrir video</a></div>");
+    caja.querySelector("span").textContent = nom;
+    if(propio) caja.querySelector("video").src = url; else if(embed) caja.querySelector("iframe").src = embed + "?autoplay=1&rel=0"; else if(/^https?:/i.test(url)) caja.querySelector("a").href = url;
+    modal.appendChild(caja);
+    modal.addEventListener("click", function(ev){ if(ev.target === modal || ev.target.classList.contains("mv-close")) modal.remove(); });
     document.body.appendChild(modal);
   };
 
@@ -65,7 +64,7 @@
       return true;
     } catch(e){
       if(e.name === "QuotaExceededError"){
-        window.mostrarToast("Espacio lleno. Elimina fotos o videos antiguos en Más → Fotos.");
+        window.mostrarToast("Espacio lleno. Elimina fotos o videos antiguos en Progreso, Fotos.");
       }
       return false;
     }
@@ -108,7 +107,7 @@
           '<div style="font-size:11px;color:#62665E;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Tu plan de alimentación</div>' +
           '<div style="font-size:16px;font-weight:700;color:#1D1F1B;">' + (plan ? plan.nombre : "Por asignar") + '</div>' +
         '</div>' +
-        '<button id="btn-empezar-bienvenida" style="width:100%;height:56px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:17px;font-weight:800;font-family:inherit;cursor:pointer;letter-spacing:-0.3px;">Empezar →</button>' +
+        '<button id="btn-empezar-bienvenida" style="width:100%;height:56px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:17px;font-weight:800;font-family:inherit;cursor:pointer;letter-spacing:-0.3px;">Empezar →</button>' +
       '</div>';
     document.body.appendChild(overlay);
     document.getElementById("btn-empezar-bienvenida").addEventListener("click", function(){

@@ -440,3 +440,60 @@ begin
 end $$;
 revoke all on function guardar_salud(text,text,text,text,text) from public;
 grant execute on function guardar_salud(text,text,text,text,text) to anon, authenticated;
+
+-- ── IA: FOTO DE COMIDA Y RESPUESTAS AL MOMENTO ───────────────
+-- La usa solo la función "ia" (supabase/functions/ia). El alumno no puede tocar estas tablas.
+create table if not exists premium (
+  alumno_id text primary key references alumnos(id) on delete cascade,
+  hasta date not null
+);
+create table if not exists ia_fotos (
+  alumno_id text primary key references alumnos(id) on delete cascade,
+  total int not null default 0, dia date not null default current_date, hoy int not null default 0
+);
+alter table premium enable row level security;
+alter table ia_fotos enable row level security;
+revoke all on premium, ia_fotos from anon, authenticated;
+
+-- 3 fotos gratis por persona; con Plus, 15 al día. Tope general de 300 al día para cuidar el gasto
+create or replace function ia_usar_foto(p_alumno text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare plus boolean; f ia_fotos;
+begin
+  perform pg_advisory_xact_lock(hashtext('ia_foto'));
+  select exists(select 1 from premium where alumno_id = p_alumno and hasta >= current_date) into plus;
+  insert into ia_fotos(alumno_id) values (p_alumno) on conflict do nothing;
+  update ia_fotos set hoy = 0, dia = current_date where alumno_id = p_alumno and dia <> current_date;
+  select * into f from ia_fotos where alumno_id = p_alumno;
+  if not plus and f.total >= 3 then return jsonb_build_object('ok', false, 'motivo', 'limite'); end if;
+  if f.hoy >= 15 or (select coalesce(sum(hoy),0) from ia_fotos where dia = current_date) >= 300 then return jsonb_build_object('ok', false, 'motivo', 'dia'); end if;
+  update ia_fotos set total = total + (case when plus then 0 else 1 end), hoy = hoy + 1 where alumno_id = p_alumno;
+  return jsonb_build_object('ok', true, 'quedan', case when plus then null else 2 - f.total end);
+end $$;
+
+create or replace function ia_devolver_foto(p_alumno text) returns void
+language sql volatile security definer set search_path = public as $$
+  update ia_fotos set total = case when exists(select 1 from premium where alumno_id = p_alumno and hasta >= current_date) then total else greatest(total-1,0) end, hoy = greatest(hoy-1,0) where alumno_id = p_alumno;
+$$;
+
+-- Sin nombre, código ni teléfono: solo lo que hace falta para responder bien
+create or replace function ia_preguntas(p_alumno text)
+returns table(id bigint, texto text, sobre text, perfil jsonb)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.texto, p.sobre, jsonb_build_object('edad', a.edad, 'genero', a.genero, 'peso_kg', a.peso_actual, 'altura_cm', a.altura, 'objetivo', a.objetivo, 'nivel', a.nivel,
+    'lugar', d.data->'lugar_entreno', 'dias', d.data->'dias_disponibles', 'lesiones', d.data->'lesiones', 'salud', d.data->'condiciones_medicas', 'no_come', d.data->'alergias',
+    'gimnasio_sin', g.data->'faltan', 'comida', c.data->'r')
+  from preguntas p join alumnos a on a.id = p.alumno_id and a.activo
+  left join datos_alumno d on d.alumno_id = a.id and d.clave = 'intake'
+  left join datos_alumno g on g.alumno_id = a.id and g.clave = 'gimnasio'
+  left join datos_alumno c on c.alumno_id = a.id and c.clave = 'mi_comida'
+  where p.alumno_id = p_alumno and p.respuesta is null and p.creado > now() - interval '3 days'
+  order by p.creado desc limit 3;
+$$;
+
+create or replace function ia_responder(p_id bigint, p_respuesta text) returns void
+language sql volatile security definer set search_path = public as $$
+  update preguntas set respuesta = left(p_respuesta, 1500), respondido = now() where id = p_id and respuesta is null;
+$$;
+revoke all on function ia_usar_foto(text), ia_devolver_foto(text), ia_preguntas(text), ia_responder(bigint,text) from public, anon, authenticated;
+grant execute on function ia_usar_foto(text), ia_devolver_foto(text), ia_preguntas(text), ia_responder(bigint,text) to service_role;

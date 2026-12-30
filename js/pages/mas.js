@@ -1,11 +1,13 @@
 // ════════════════════════════════════════════════════════════
-// mas.js — Pestaña "Más"
+// mas.js — Pestaña "Perfil" y los accesos que van en Entrena, Nutrición y Progreso
 // ════════════════════════════════════════════════════════════
 (function(){
   "use strict";
 
   function svgIcon(tipo){
     if(tipo === "bell") return window.icono("campana", 20);
+    if(tipo === "plato") return window.icono("plato", 20);
+    if(tipo === "check") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     var icons = {
       camera:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>',
       target:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
@@ -20,115 +22,72 @@
     return icons[tipo] || icons.person;
   }
 
-  function itemRow(icono, color, titulo, sub, id){
-    return '<button id="' + id + '" style="display:flex;align-items:center;gap:14px;width:100%;background:var(--surface);border-radius:16px;padding:16px;margin-bottom:10px;border:1px solid var(--border);cursor:pointer;text-align:left;font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">' +
-      '<div style="width:46px;height:46px;border-radius:12px;background:' + color + '1A;color:' + color + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">' + svgIcon(icono) + '</div>' +
-      '<div style="flex:1;">' +
-        '<div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:2px;">' + titulo + '</div>' +
-        '<div style="font-size:12px;color:var(--text-muted);">' + sub + '</div>' +
-      '</div>' +
-      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>' +
-    '</button>';
+  function fila(icono, color, titulo, id, valor){
+    return '<button class="gl-f" id="' + id + '"><span class="gl-i" style="background:' + color + '">' + svgIcon(icono) + '</span><span class="gl-x">' + titulo + '</span>' +
+      (valor ? '<span class="gl-v">' + window.IOS.esc(valor) + '</span>' : '') + window.IOS.FL + '</button>';
   }
+  function grupo(titulo, filas){ filas = filas.filter(Boolean); return filas.length ? '<section class="gl">' + (titulo ? '<div class="gl-t">' + titulo + '</div>' : '') + '<div class="gl-c">' + filas.join("") + '</div></section>' : ''; }
+
+  // Cada acceso vive en la sección donde se usa
+  function irA(p){ return function(){ window.irAPagina(p); }; }
+  var ABRE = {
+    "mas-btn-tecnica":irA("videos"), "mas-btn-cardio":irA("cardio"), "mas-btn-fotos":irA("fotos"), "mas-btn-editar":irA("editar"),
+    "mas-btn-gimnasio":function(){ window.Gimnasios.abrir(); }, "mas-btn-comida":function(){ window.Comida.encuesta(); }, "mas-btn-cambio":function(){ window.Cambio.abrir(); },
+    // Rehacer el plan: el diagnóstico abre con sus respuestas de antes ya marcadas
+    "mas-btn-plan":function(){
+      var id = window.ALUMNO_ID;
+      try { sessionStorage.setItem("fitapp_diag", JSON.stringify(Object.assign(window.db.getDato(id, "intake") || {}, { comida:(window.db.getDato(id, "mi_comida")||{}).r, sin_aparatos:(window.Gimnasios.mio()||{}).faltan }))); } catch(e){}
+      location.href = "../intake.html?cambiar=1";
+    }
+  };
+  document.addEventListener("click", function(ev){ var b = ev.target.closest && ev.target.closest("[id^='mas-btn-']"); if(b && ABRE[b.id]) ABRE[b.id](); });
+  window.Accesos = { html:function(lugar){
+    var a = window.db.getAlumnoPorId(window.ALUMNO_ID) || {}, g = window.Gimnasios.mio();
+    if(lugar === "entrena") return grupo("Tu entrenamiento", [
+      fila("video", "#B23A2E", "Ejercicios por músculo", "mas-btn-tecnica"),
+      fila("building", "#1F5FBF", "Mi gimnasio", "mas-btn-gimnasio", g ? g.nombre : "Elegir"),
+      a.auto && fila("target", "#5B7300", "Cambiar mi entreno", "mas-btn-plan"),
+      fila("shoe", "#B3365B", "Pasos y cardio", "mas-btn-cardio") ]);
+    if(lugar === "nutricion") return grupo("", [ fila("plato", "#C2570C", "Cambiar mi comida", "mas-btn-comida") ]);
+    return grupo("Tu cuerpo", [
+      fila("person", "#6B3FA0", "Mi cambio", "mas-btn-cambio"),
+      fila("camera", "#1F7A8C", "Fotos de progreso", "mas-btn-fotos"),
+      fila("edit", "#62665E", "Peso y medidas", "mas-btn-editar") ]);
+  } };
 
   window.init_mas = function(){
-    var alumno  = window.db.getAlumnoPorId(window.ALUMNO_ID);
-    var gymInfo = window.db.getGymInfo();
-
-    var header = document.getElementById("app-header");
-    header.innerHTML =
-      "<div class='ah-top'>" +
-        "<div class='ah-logo-area'><div class='ah-wordmark'>Más</div></div>" +
-        "<div class='ah-icons'></div>" +
-      "</div>";
-
-    var html = '<div style="padding:16px 0 80px;">';
-
-    // Foto de perfil real
-    var fotos = (window.db.getFotos && alumno) ? window.db.getFotos(alumno.id) : [];
-    var fotoUrl = fotos.length ? fotos[fotos.length-1].url : null;
-    var avatarHtml = fotoUrl
-      ? '<img src="'+fotoUrl+'" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:2.5px solid var(--accent);flex-shrink:0;">'
-      : '<div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#C8E000,#5A8000);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#1C1C1E;flex-shrink:0;">'+(alumno && alumno.nombre ? alumno.nombre.charAt(0).toUpperCase() : "S")+'</div>';
-
-    html += '<div style="display:flex;align-items:center;gap:14px;padding:0 20px 20px;">' +
-      avatarHtml +
-      '<div style="flex:1;">' +
-        '<div style="font-size:17px;font-weight:700;color:var(--text);">' + (alumno ? alumno.nombre + " " + (alumno.apellido||"") : "—") + '</div>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Código: <strong style="color:var(--accent-text);">' + (alumno ? alumno.codigo : "—") + '</strong></div>' +
-        (gymInfo && gymInfo.nombre ? '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">'+gymInfo.nombre+'</div>' : '') +
-      '</div>' +
-      '<button id="mas-btn-salir" style="padding:6px 14px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.2);border-radius:99px;color:#FF3B30;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Salir</button>' +
-    '</div>';
-
-    html += '<div style="padding:0 20px;">';
-
-    // Sección: Yo
-    html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Yo</div>';
-    html += itemRow("person",   "#0A84FF", "Mi perfil",         "Datos personales y preferencias",      "mas-btn-perfil");
-    if(alumno && alumno.auto) html += itemRow("target", "#6F8C00", "Cambiar mi plan", "Otros días, otro lugar u otra meta", "mas-btn-plan");
-    html += itemRow("camera",   "#0A84FF", "Fotos de progreso", "Sube tu foto semanal",                 "mas-btn-fotos");
-    html += itemRow("edit",     "#8E44AD", "Editar perfil",     "Nombre, altura, edad y peso",   "mas-btn-editar");
-
-    if(window.Avisos) html += itemRow("bell", "#6F8C00", "Avisos", window.Avisos.texto(), "mas-btn-avisos");
-
-    // Sección: Actividad
-    html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">Actividad</div>';
-    html += itemRow("target",   "#FF9500", "Hábitos",           "Marca tus hábitos diarios",            "mas-btn-habitos");
-    html += itemRow("shoe",     "#5AC8FA", "Cardio y pasos",    "Registra tus pasos y sesiones",        "mas-btn-cardio");
-    html += itemRow("video", "#FF6B5B", "Videos de ejercicios", "Cómo hacer cada uno", "mas-btn-tecnica");
-    if(gymInfo && gymInfo.whatsapp) html += itemRow("video", "#FF6B5B", "Videos de técnica", "Historial enviado a tu coach", "mas-btn-videos");
-
-    // Sección: Ayuda. Con entrenador, le escribe a él; sin entrenador, a quien hace la app
-    var wa = String((gymInfo && gymInfo.whatsapp) || "").replace(/\D/g,""), propio = !wa;
+    var alumno = window.db.getAlumnoPorId(window.ALUMNO_ID) || {}, gymInfo = window.db.getGymInfo() || {}, E = window.IOS.esc;
+    document.getElementById("app-header").innerHTML = "<div class='ah-top'><div class='ah-logo-area'><div class='ah-wordmark'>Perfil</div></div><div class='ah-icons'></div></div>";
+    var foto = null; try { foto = localStorage.getItem("fitapp_avatar_" + alumno.id); } catch(e){}
+    var wa = String(gymInfo.whatsapp || "").replace(/\D/g,""), propio = !wa;
     if(propio) wa = String(window.db.config.WHATSAPP_COACH || "").replace(/\D/g,"");
-    html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">Ayuda</div>';
-    html += itemRow("chat", "#0A84FF", "Preguntar", "Sobre tu rutina o tu comida", "mas-btn-preg");
-    if(gymInfo && gymInfo.activo) html += itemRow("building", "#34C759", "Mi gimnasio", gymInfo.nombre || "Horarios y clases", "mas-btn-gym");
-    if(wa) html += itemRow("chat", "#25D366", propio ? "Dar mi opinión" : "Hablar con mi coach", propio ? "Dinos qué falla o qué falta" : "Por WhatsApp", "mas-btn-coach");
+    var avisos = window.Avisos ? window.Avisos.texto() : "";
 
-    html += '</div></div>';
-
+    var html = '<div style="padding:14px 0 30px">' +
+      '<section class="gl"><div class="gl-c"><button class="gl-f gl-yo" id="mas-btn-perfil">' +
+        (foto ? '<img class="av-g" alt="" src="' + foto + '">' : '<span class="av-g">' + E((alumno.nombre || "?").charAt(0).toUpperCase()) + '</span>') +
+        '<span class="gl-x"><b>' + E(((alumno.nombre||"") + " " + (alumno.apellido||"")).trim()) + '</b><small>Código ' + E(alumno.codigo || "") + '</small></span>' + window.IOS.FL + '</button></div></section>' +
+      grupo("", [
+        window.Avisos && fila("bell", "#B23A2E", "Avisos", "mas-btn-avisos", avisos.length < 16 ? avisos : ""),
+        gymInfo.whatsapp && fila("video", "#7A5B2B", "Mi técnica enviada", "mas-btn-videos")
+      ]) +
+      grupo("Ayuda", [
+        fila("chat", "#1F5FBF", "Preguntar", "mas-btn-preg"),
+        gymInfo.activo && fila("building", "#2E7D43", "Horarios y clases", "mas-btn-gym"),
+        wa && fila("chat", "#2E7D43", propio ? "Dar mi opinión" : "Hablar con mi coach", "mas-btn-coach")
+      ]) +
+      '<section class="gl"><div class="gl-c"><button class="gl-f rojo" id="mas-btn-salir">Cerrar sesión</button></div></section></div>';
     document.getElementById("page-mas").innerHTML = html;
 
-    // Event listeners
-    function nav(id, pagina){ var el=document.getElementById(id); if(el) el.addEventListener("click",function(){ window.irAPagina(pagina); }); }
-    nav("mas-btn-perfil",  "perfil");
-    nav("mas-btn-fotos",   "fotos");
-    nav("mas-btn-editar",  "editar");
-    nav("mas-btn-habitos", "habitos");
-    nav("mas-btn-cardio",  "cardio");
-    nav("mas-btn-tecnica", "videos");
-    nav("mas-btn-gym",     "gym");
-
-    document.getElementById("mas-btn-preg").addEventListener("click", window.Ayuda.abrir);
-    var btnAv = document.getElementById("mas-btn-avisos");
-    if(btnAv) btnAv.addEventListener("click", function(){ window.Avisos.abrir(); });
-
-    var btnVideos = document.getElementById("mas-btn-videos");
-    if(btnVideos) btnVideos.addEventListener("click", window._abrirHistorialVideos);
-
-    var btnCoach = document.getElementById("mas-btn-coach");
-    if(btnCoach) btnCoach.addEventListener("click", function(){
+    function al(id, fn){ var el = document.getElementById(id); if(el) el.addEventListener("click", fn); }
+    [["perfil","perfil"],["gym","gym"]].forEach(function(x){ al("mas-btn-" + x[0], function(){ window.irAPagina(x[1]); }); });
+    al("mas-btn-preg", window.Ayuda.abrir);
+    al("mas-btn-avisos", function(){ window.Avisos.abrir(); });
+    al("mas-btn-videos", window._abrirHistorialVideos);
+    al("mas-btn-coach", function(){
       window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(propio ? "Hola, estoy probando FitApp. Mi opinión: " : "¡Hola! Tengo una consulta sobre mi entrenamiento."), "_blank", "noopener");
     });
-
-    // Rehacer el plan: el diagnóstico abre con sus respuestas de antes ya marcadas
-    var btnPlan = document.getElementById("mas-btn-plan");
-    if(btnPlan) btnPlan.addEventListener("click", function(){
-      try { sessionStorage.setItem("fitapp_diag", JSON.stringify(window.db.getDato(alumno.id, "intake") || {})); } catch(e){}
-      location.href = "../intake.html?cambiar=1";
-    });
-
-    var btnSalir = document.getElementById("mas-btn-salir");
-    if(btnSalir){
-      btnSalir.addEventListener("click", function(){
-        if(confirm("¿Cerrar sesión?")){
-          window.db.clearSesion();
-          location.href = "../index.html";
-        }
-      });
-    }
+    al("mas-btn-salir", function(){ if(confirm("¿Cerrar sesión?")){ window.db.clearSesion(); location.href = "../index.html"; } });
   };
 
   window._abrirHistorialVideos = function(){
