@@ -38,7 +38,7 @@
   }; }
   var ABRE = {
     "mas-btn-pqr":porque("rutina"), "mas-btn-pqc":porque("comida"),
-    "mas-btn-tecnica":irA("videos"), "mas-btn-cardio":irA("cardio"), "mas-btn-fotos":irA("fotos"), "mas-btn-editar":irA("editar"),
+    "mas-btn-tecnica":irA("videos"), "mas-btn-cardio":irA("cardio"), "mas-btn-fotos":irA("fotos"), "mas-btn-editar":irA("editar"), "mas-btn-medidas":function(){ window.Cuerpo.abrir(); },
     "mas-btn-gimnasio":function(){ window.Gimnasios.abrir(); }, "mas-btn-comida":function(){ window.Comida.encuesta(); }, "mas-btn-gustos":function(){ window.Gustos.abrir(); }, "mas-btn-cambio":function(){ window.Cambio.abrir(); },
     // Rehacer el plan: el diagnóstico abre con sus respuestas de antes ya marcadas
     "mas-btn-plan":function(){
@@ -49,18 +49,15 @@
   };
   document.addEventListener("click", function(ev){ var b = ev.target.closest && ev.target.closest("[id^='mas-btn-']"); if(b && ABRE[b.id]) ABRE[b.id](); });
   window.Accesos = { html:function(lugar){
-    var a = window.db.getAlumnoPorId(window.ALUMNO_ID) || {}, g = window.Gimnasios.mio();
-    if(lugar === "entrena") return grupo("Tu entrenamiento", [
+    var a = window.db.getAlumnoPorId(window.ALUMNO_ID) || {};
+    if(lugar === "entrena") return window.Gimnasios.tarjeta(true) + grupo("Tu entrenamiento", [
       a.auto && window.db.getRutinaPorId(a.rutina_id) && fila("check", "#1D1F1B", "Por qué esta rutina", "mas-btn-pqr"),
       fila("video", "#B23A2E", "Ejercicios por músculo", "mas-btn-tecnica"),
-      fila("building", "#1F5FBF", "Mi gimnasio", "mas-btn-gimnasio", g ? g.nombre : "Elegir"),
       a.auto && fila("target", "#5B7300", "Cambiar mi entreno", "mas-btn-plan"),
       fila("shoe", "#B3365B", "Pasos y cardio", "mas-btn-cardio") ]);
-    if(lugar === "nutricion") return grupo("", [ a.auto && window.db.getPlanPorId(a.plan_alimentacion_id) && fila("check", "#1D1F1B", "Por qué este menú", "mas-btn-pqc"), window.db.getPlanPorId(a.plan_alimentacion_id) && fila("edit", "#C2570C", "Escribir qué me gusta y qué no", "mas-btn-gustos"), fila("plato", "#8A6A1F", "Encuesta de comida", "mas-btn-comida") ]);
-    return grupo("Tu cuerpo", [
-      fila("person", "#6B3FA0", "Mi cambio", "mas-btn-cambio"),
-      fila("camera", "#1F7A8C", "Fotos de progreso", "mas-btn-fotos"),
-      fila("edit", "#62665E", "Peso y medidas", "mas-btn-editar") ]);
+    if(lugar === "nutricion") return grupo("", [ a.auto && window.db.getPlanPorId(a.plan_alimentacion_id) && fila("check", "#1D1F1B", "Por qué este menú", "mas-btn-pqc"), fila("plato", "#8A6A1F", "Cambiar cómo como", "mas-btn-comida") ]);
+    var f = window.db.getFotos(window.ALUMNO_ID).length, cx = window.Cambio.figuras();
+    return "<button class='mc' id='mas-btn-cambio'><span><small>Mi cambio</small><b>" + (cx ? "Mira a dónde vas" : "Tu cambio") + "</b><em>Abrir</em></span>" + (cx ? "<i><img alt='' src='" + cx[0] + "'><img alt='' src='" + cx[1] + "'></i>" : "") + "</button><div class='mc-2'><button id='mas-btn-fotos'>" + svgIcon("camera") + "<b>Fotos de progreso</b><small>" + (f ? f + (f === 1 ? " foto" : " fotos") : "Toma la primera") + "</small></button><button id='mas-btn-medidas'>" + svgIcon("person") + "<b>Peso y medidas</b><small>Tu cuerpo, por partes</small></button></div>";
   } };
 
   window.init_mas = function(){
@@ -76,12 +73,14 @@
         (foto ? '<img class="av-g" alt="" src="' + foto + '">' : '<span class="av-g">' + E((alumno.nombre || "?").charAt(0).toUpperCase()) + '</span>') +
         '<span class="gl-x"><b>' + E(((alumno.nombre||"") + " " + (alumno.apellido||"")).trim()) + '</b><small>Código ' + E(alumno.codigo || "") + '</small></span>' + window.IOS.FL + '</button></div></section>' +
       grupo("", [
-        window.Avisos && fila("bell", "#B23A2E", "Avisos", "mas-btn-avisos", avisos.length < 16 ? avisos : ""),
+        fila("edit", "#62665E", "Mis datos y altura", "mas-btn-editar"),
+        window.Avisos && fila("bell", "#D9582B", "Mis alarmas", "mas-btn-avisos", avisos.length < 16 ? avisos : ""),
         gymInfo.whatsapp && fila("video", "#7A5B2B", "Mi técnica enviada", "mas-btn-videos")
       ]) +
+      window.Gimnasios.tarjeta(true) +
       grupo("Ayuda", [
         fila("chat", "#1F5FBF", "Preguntar", "mas-btn-preg"),
-        gymInfo.activo && fila("building", "#2E7D43", "Horarios y clases", "mas-btn-gym"),
+        gymInfo.activo && !alumno.auto && fila("building", "#2E7D43", "Horarios y clases", "mas-btn-gym"),
         wa && fila("chat", "#2E7D43", propio ? "Dar mi opinión" : "Hablar con mi coach", "mas-btn-coach")
       ]) +
       '<section class="gl"><div class="gl-c"><button class="gl-f rojo" id="mas-btn-salir">Cerrar sesión</button></div></section></div>';

@@ -49,6 +49,36 @@
     return null;
   }
 
+  // Lector principal: zxing-cpp (MIT), en js/lector. Lee torcido, de lado, movido y borroso. El de arriba queda de respaldo
+  var lector = null, RUTA = (document.currentScript && document.currentScript.src || "").replace(/escaner\.js.*$/, "lector/");
+  function prepara(){
+    if(lector) return lector;
+    lector = new Promise(function(ok, no){
+      var x = document.createElement("script"); x.src = RUTA + "lector.js"; x.onerror = no;
+      x.onload = function(){ window.ZXingWASM.prepareZXingModule({ overrides:{ locateFile:function(p){ return RUTA + p; } }, fireImmediately:true }).then(ok, no); }; document.head.appendChild(x);
+    });
+    lector.catch(function(){ lector = null; }); return lector;
+  }
+  var OPC = { formats:["EAN13","EAN8","UPCA"], tryHarder:true, tryRotate:true, tryInvert:false, maxNumberOfSymbols:1 };
+  function bien(t){ t = String(t || "").replace(/\D/g, ""); return valido(t) ? t : null; }
+  function leerCon(img){ return window.ZXingWASM.readBarcodes(img, OPC).then(function(l){ var q = l.filter(function(z){ return z.isValid !== false; })[0]; return q ? bien(q.text) : null; }); }
+
+  // Seis formas de mirar el mismo cuadro: entero, de cerca, más nítido y girado. Una de ellas suele acertar aunque el código esté mal puesto
+  var lz = document.createElement("canvas"), lx = lz.getContext("2d", { willReadFrequently:true });
+  var MODOS = [[1,0,0],[.6,0,1],[.75,30,0],[.75,-30,0],[1,0,2],[.6,30,1],[.6,-30,1],[.45,0,2]];
+  function vista(f, w, a, n){
+    var o = MODOS[n % MODOS.length], sw = w*o[0], sh = a*o[0], e = Math.min(o[0] < 1 ? 2 : 1, 1100/Math.max(sw, sh)), W = Math.round(sw*e), H = Math.round(sh*e);
+    lz.width = W; lz.height = H; lx.imageSmoothingQuality = "high"; lx.fillStyle = "#888"; lx.fillRect(0, 0, W, H); lx.translate(W/2, H/2); lx.rotate(o[1]*Math.PI/180); lx.drawImage(f, -w*e/2, -a*e/2, w*e, a*e); lx.setTransform(1,0,0,1,0,0);
+    var im = lx.getImageData(0, 0, W, H); if(o[2]) nitida(im, o[2] === 2 ? 5 : 3, o[2] === 2 ? 4 : 2.5); return im;
+  }
+  // Quita el desenfoque: resta el promedio de alrededor (radio q) y exagera la diferencia
+  function nitida(im, q, fz){
+    var d = im.data, W = im.width, H = im.height, N = W*H, g = new Float32Array(N), t = new Float32Array(N), i, x, y, s, k = 2*q + 1;
+    for(i=0;i<N;i++) g[i] = (d[i*4]*77 + d[i*4+1]*150 + d[i*4+2]*29)/256;
+    for(y=0;y<H;y++){ i = y*W; s = 0; for(x=-q;x<=q;x++) s += g[i + Math.max(0, Math.min(W-1, x))]; for(x=0;x<W;x++){ t[i+x] = s/k; s += g[i + Math.min(W-1, x+q+1)] - g[i + Math.max(0, x-q)]; } }
+    for(x=0;x<W;x++){ s = 0; for(y=-q;y<=q;y++) s += t[Math.max(0, Math.min(H-1, y))*W + x]; for(y=0;y<H;y++){ i = y*W + x; var v = g[i] + fz*(g[i] - s/k); d[i*4] = d[i*4+1] = d[i*4+2] = v < 0 ? 0 : v > 255 ? 255 : v; s += t[Math.min(H-1, y+q+1)*W + x] - t[Math.max(0, y-q)*W + x]; } }
+  }
+
   // ── PUNTAJE ── nota de nutrición de la A a la E (puntos por energía, azúcar, grasa saturada, sal, fibra y proteína) y cuánto se procesó
   function pasos(x, t){ var n = 0; while(n < t.length && x > t[n]) n++; return n; }
   function serie(a, n){ var l = []; for(var i = 1; i <= n; i++) l.push(a*i); return l; }
@@ -109,33 +139,50 @@
   // ── PANTALLAS ──
   var E = function(s){ return window.IOS.esc(s); };
   function abrir(){
-    var viva = true, st = null, rep = "", busy = false;
+    var viva = true, st = null, rep = "", wasm = false;
     function para(){ viva = false; if(st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; }
-    var h = window.IOS.hoja("<div class='es-v'><video playsinline muted></video><i></i></div><h1>Apunta a las barras</h1><p class='sub' id='es-m' role='status'>Pon el código dentro del cuadro.</p>" +
-      "<div class='nf'><button id='es-f'>Usar una foto</button><button id='es-n'>Escribir el número</button></div><input type='file' accept='image/*' id='es-i' hidden>", { titulo:"Escanear producto", alta:true, alCerrar:para });
-    var v = h.cuerpo.querySelector("video"), m = h.cuerpo.querySelector("#es-m"), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently:true });
-    function listo(cod){ if(!viva) return; para(); if(navigator.vibrate) navigator.vibrate(40); muestra(h, cod); }
+    var h = window.IOS.hoja("<div class='es-v'><video playsinline muted autoplay></video><i></i><button id='es-l' aria-pressed='false' aria-label='Linterna' hidden><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linejoin='round' aria-hidden='true'><path d='M13 2 5 13.500h6L10 22l9-12.500h-6.500z'/></svg></button></div><p class='es-m' id='es-m' role='status'>Muéstrale las barras del producto</p>" +
+      "<div class='es-ot'><button id='es-f'>Usar una foto</button><button id='es-n'>Escribir el número</button></div><input type='file' accept='image/*' id='es-i' hidden>", { titulo:"Escanear", alta:true, alCerrar:para });
+    var caja = h.cuerpo.querySelector(".es-v"), v = h.cuerpo.querySelector("video"), m = h.cuerpo.querySelector("#es-m"), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently:true });
+    prepara().then(function(){ wasm = true; }, function(){});
+    // Se ve el "ya lo tengo" y el producto entra de una; la búsqueda empieza en ese mismo instante
+    function listo(cod){ if(!viva) return; viva = false; if(navigator.vibrate) navigator.vibrate(40); v.pause(); caja.classList.add("ok"); m.textContent = "¡Listo!"; var p = busca(cod); p.catch(function(){}); setTimeout(function(){ para(); muestra(h, cod, p); }, 240); }
     var det = null; if("BarcodeDetector" in window) try { det = new window.BarcodeDetector({ formats:["ean_13","ean_8","upc_a"] }); } catch(e){}
+    // Un código limpio entra a la primera. Si hizo falta afinar la imagen, se confirma con otra lectura igual (unas décimas más)
+    var vuelta = 0;
     function mira(){
-      if(!viva) return;
-      if(v.videoWidth && !busy){
-        busy = true; var w = v.videoWidth, a = v.videoHeight, W = Math.min(960, w), H = Math.round(a*.5*W/w); c.width = W; c.height = H; x.drawImage(v, 0, a*.25, w, a*.5, 0, 0, W, H);
-        var propio = function(){ return leerImagen(x.getImageData(0, 0, W, H).data, W, H); };
-        (det ? det.detect(c).then(function(l){ var q = l.filter(function(z){ return valido(z.rawValue); })[0]; return q ? q.rawValue : propio(); }, propio) : Promise.resolve(propio())).then(function(cod){ busy = false; if(cod && cod === rep) return listo(cod); if(cod) rep = cod; });
-      }
-      setTimeout(mira, 110);
+      if(!viva) return; if(!v.videoWidth) return setTimeout(mira, 40);
+      var n = vuelta++, im, seguro = false, p;
+      if(det && n % 3 === 2){ p = det.detect(v).then(function(l){ return l.map(function(z){ return bien(z.rawValue); }).filter(Boolean)[0] || null; }); }
+      else { im = vista(v, v.videoWidth, v.videoHeight, wasm ? n : 0); p = wasm ? leerCon(im) : Promise.resolve(leerImagen(im.data, im.width, im.height)); }
+      p.catch(function(){ return null; }).then(function(cod){
+        if(cod && cod === rep) seguro = true; if(cod) rep = cod;
+        if(seguro) return listo(cod); if(cod) vuelta = n; // con una primera lectura se insiste en la misma vista
+        setTimeout(mira, 8);
+      });
     }
     if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:"environment" }, width:{ ideal:1280 } }, audio:false }).then(function(s){
+      navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:"environment" }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:false }).then(function(s){
         if(!viva){ s.getTracks().forEach(function(t){ t.stop(); }); return; } st = s; v.srcObject = s; v.play().catch(function(){}); mira();
-        setTimeout(function(){ if(viva) m.textContent = "¿No lo lee? Acércate, busca más luz o usa una foto."; }, 9000);
-      }, function(){ h.cuerpo.querySelector(".es-v").hidden = true; m.textContent = "No hay permiso para la cámara. Puedes usar una foto o escribir el número."; });
-    } else { h.cuerpo.querySelector(".es-v").hidden = true; m.textContent = "Usa una foto o escribe el número."; }
+        // Enfoque continuo y algo de acercamiento: así la persona no tiene que pegar el teléfono, que es cuando se ve borroso
+        var t = s.getVideoTracks()[0], q = t.getCapabilities ? t.getCapabilities() : {}, z = {}; 
+        if((q.focusMode || []).indexOf("continuous") >= 0) z.focusMode = "continuous"; if(q.zoom && q.zoom.max >= 1.6) z.zoom = Math.max(q.zoom.min, 1.6);
+        if(Object.keys(z).length) t.applyConstraints({ advanced:[z] }).catch(function(){});
+        var luz = h.cuerpo.querySelector("#es-l"); if(q.torch){ luz.hidden = false; luz.onclick = function(){ var on = luz.getAttribute("aria-pressed") !== "true"; t.applyConstraints({ advanced:[{ torch:on }] }).then(function(){ luz.setAttribute("aria-pressed", on); }, function(){}); }; }
+        setTimeout(function(){ if(viva) m.textContent = "Aléjalo un poco si se ve borroso"; }, 5000);
+      }, function(){ if(!viva) return; caja.hidden = true; m.textContent = "No hay permiso para la cámara. Actívalo en los ajustes del navegador, o usa una foto."; });
+    } else { caja.hidden = true; m.textContent = "Usa una foto o escribe el número."; }
     var ent = h.cuerpo.querySelector("#es-i"); h.cuerpo.querySelector("#es-f").onclick = function(){ ent.click(); };
     ent.onchange = function(){ var f = ent.files[0]; ent.value = ""; if(!f) return; var u = URL.createObjectURL(f), im = new Image(); m.textContent = "Leyendo la foto…";
       im.onerror = function(){ URL.revokeObjectURL(u); m.textContent = "Esa foto no se pudo abrir."; };
-      im.onload = function(){ URL.revokeObjectURL(u); var cod = null; [1400,900,600].forEach(function(W){ [0,1].forEach(function(gi){ if(cod) return; var k = Math.min(1, W/Math.max(im.width, im.height)), w = Math.round(im.width*k), a = Math.round(im.height*k); c.width = gi ? a : w; c.height = gi ? w : a; if(gi){ x.translate(a, 0); x.rotate(Math.PI/2); } x.drawImage(im, 0, 0, w, a); x.setTransform(1,0,0,1,0,0); cod = leerImagen(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height); }); });
-        if(cod) listo(cod); else m.textContent = "No encontré el código en esa foto. Que se vean todas las barras, rectas y con luz."; }; im.src = u; };
+      im.onload = function(){
+        URL.revokeObjectURL(u); var L = MODOS.length + 1;
+        function prueba(i){
+          if(!viva) return; if(i >= L){ m.textContent = "No encontré el código en esa foto. Que se vean todas las barras y con luz."; return; }
+          var d; if(i > 0) d = vista(im, im.width, im.height, i - 1); else { var k = Math.min(1, 2000/Math.max(im.width, im.height)); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); x.drawImage(im, 0, 0, c.width, c.height); d = x.getImageData(0, 0, c.width, c.height); }
+          prepara().then(function(){ return leerCon(d); }).catch(function(){ return leerImagen(d.data, d.width, d.height); }).then(function(cod){ if(cod) listo(cod); else prueba(i + 1); });
+        }
+        prueba(0); }; im.src = u; };
     h.cuerpo.querySelector("#es-n").onclick = function(){ para(); numero(h); };
   }
   function numero(h){
@@ -143,9 +190,9 @@
     var i = h.cuerpo.querySelector("#es-c"); i.focus();
     h.pie.firstChild.onclick = function(){ var c = i.value.replace(/\D/g, ""); if(!valido(c)){ h.cuerpo.querySelector("#es-e").textContent = "Ese número no es correcto. Revísalo."; return; } muestra(h, c); };
   }
-  function muestra(h, c){
+  function muestra(h, c, ya){
     h.poner("<div class='es-b'></div><h1 role='status'>Buscando el producto</h1><p class='sub'>" + c + "</p>", "");
-    busca(c).then(function(p){
+    (ya || busca(c)).then(function(p){
       if(p && p.nombre && (p.kcal || p.cero)) return ficha(h, p);
       etiqueta(h, c, p);
     }, function(){ h.poner("<h1>Sin conexión</h1><p class='sub'>No pude buscar el producto. Revisa tu internet.</p>", "<button class='bt'>Intentar de nuevo</button>"); h.pie.firstChild.onclick = function(){ muestra(h, c); }; });
@@ -189,6 +236,7 @@
       var l = mios(), ks = Object.keys(l); if(ks.length > 150) delete l[ks[0]]; l[c] = r; window.db.setDato(window.ALUMNO_ID, "productos", l); ficha(h, r);
     };
   }
-  window.Escaner = { abrir:abrir, puntaje:puntaje, letra:letra, arma:arma, leerImagen:leerImagen, valido:valido, muestra:muestra };
+  window.Escaner = { abrir:abrir, puntaje:puntaje, letra:letra, arma:arma, leerImagen:leerImagen, prepara:prepara, leerCon:leerCon, vista:vista, MODOS:MODOS, valido:valido, muestra:muestra };
+  // El lector se baja apenas se toca el botón, y antes si ya está en Nutrición
   document.addEventListener("click", function(e){ if(e.target.closest && e.target.closest("[data-escaner]")) abrir(); });
 })();

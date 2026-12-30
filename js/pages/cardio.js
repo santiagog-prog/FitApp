@@ -107,19 +107,8 @@
       '<ol><li>Copia tu clave.</li><li>Agrega el atajo y pégala.</li><li>En Atajos, en Automatización, ponlo cada día a las 21:00, sin confirmar.</li></ol>' +
       '<button id="cs-clave">Copiar mi clave</button><a href="' + atajo + '" target="_blank" rel="noopener">Agregar el atajo</a></div>';
 
-    // Registro manual
-    html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin:0 20px 12px;">' +
-      '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">Registrar pasos manualmente</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Copia el número desde Salud (iPhone) o Samsung Health</div>' +
-      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
-        '<input id="pasos-input" type="number" inputmode="numeric" placeholder="0" style="flex:1;height:56px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-size:28px;font-weight:800;font-family:inherit;text-align:center;box-sizing:border-box;">' +
-        '<span style="font-size:13px;color:var(--text-muted);flex-shrink:0;">pasos</span>' +
-      '</div>' +
-      '<button id="btn-guardar-pasos" style="width:100%;height:48px;background:var(--accent);color:#1C1C1E;border:none;border-radius:50px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation;">Guardar pasos</button>' +
-    '</div>';
-
-    // Conteo solo, mientras la app está abierta
-    html += "<section class='gl' style='margin-top:20px'><div class='gl-c'><button class='gl-f sin' role='switch' id='btn-toggle-cardio' aria-checked='" + window.Pasos.activo() + "'><span class='gl-x'>Contar mis pasos</span><span class='sw'></span></button></div><div class='gl-n'>Se enciende solo y cuenta mientras FitApp está abierta. Con la app cerrada, copia el número de Salud o Samsung Health.</div></section>";
+    html += "<div class='pv-caja'><button class='pv' id='cd-pv'><i></i><span><b></b><small></small></span><em>Activar</em></button></div>" +
+      "<section class='gl' style='margin-top:20px'><div class='gl-c'><button class='gl-f sin' role='switch' id='btn-toggle-cardio' hidden aria-checked='" + window.Pasos.activo() + "'><span class='gl-x'>Contar mis pasos</span><span class='sw'></span></button><button class='gl-f sin' id='cd-man'><span class='gl-x'>Caminé con la app cerrada</span>" + window.IOS.FL + "</button></div><div class='gl-n'>Cuenta sola mientras FitApp está abierta en pantalla. El mismo número sale en Inicio y en Entrena.</div></section>";
 
     html += '</div>';
     document.getElementById("page-cardio").innerHTML = html;
@@ -131,19 +120,21 @@
       cs.disabled = true;
       window.db.claveSalud().then(function(c){ claveLista = c; cs.textContent = "Toca otra vez para copiarla"; }, function(){ window.mostrarToast("No se pudo. Revisa tu internet."); }).then(function(){ cs.disabled = false; });
     });
-    document.getElementById("btn-guardar-pasos").addEventListener("click", function(){
-      var v = parseInt(document.getElementById("pasos-input").value, 10);
-      if(!(v > 0 && v <= 100000)){ window.mostrarToast("Escribe un número de pasos válido"); return; }
-      guardarPasos(v, "manual");
-      window.mostrarToast(v.toLocaleString("es") + " pasos registrados");
-      window.mostrarMedallasNuevas(window.db.checkMedallas(window.db.getAlumnoActual()));
-      window.init_cardio();
+    window.Pasos.pinta(document.getElementById("cd-pv"));
+    document.getElementById("cd-pv").addEventListener("click", window.Pasos.tocar);
+    document.getElementById("cd-man").addEventListener("click", function(){
+      var h = window.IOS.hoja("<h1>¿Cuántos pasos llevas hoy?</h1><p class='sub'>Mira el total en Salud, si tienes iPhone, o en Samsung Health.</p><div class='gu'><input id='pasos-input' class='pm-i' type='number' inputmode='numeric' aria-label='Pasos de hoy' placeholder='0'></div>", { titulo:"Mis pasos", izq:"Cancelar", pie:"<button class='bt'>Guardar</button>" });
+      h.pie.firstChild.onclick = function(){
+        var v = parseInt(h.cuerpo.querySelector("#pasos-input").value, 10);
+        if(!(v > 0 && v <= 100000)){ window.mostrarToast("Escribe un número de pasos válido"); return; }
+        window.Pasos.guardar(); guardarPasos(v, "manual"); h.cerrar(); window.mostrarMedallasNuevas(window.db.checkMedallas(window.db.getAlumnoActual())); window.init_cardio();
+      };
     });
 
     document.getElementById("btn-toggle-cardio").addEventListener("click", function(){
       var b = this, si = !window.Pasos.activo();
       if(!si){ window.Pasos.parar(); b.setAttribute("aria-checked", "false"); return; }
-      window.Pasos.empezar(true).then(function(){ b.setAttribute("aria-checked", "true"); window.mostrarToast("Listo. Guarda el celular en el bolsillo y camina."); }, function(e){ window.mostrarToast(e.message); });
+      window.Pasos.empezar(true).then(function(){ b.setAttribute("aria-checked", "true"); }, function(e){ window.mostrarToast(e.message); });
     });
   };
 
@@ -163,7 +154,7 @@
         if(racha >= 6) ver();
       } else if(arriba && suave < .2) arriba = false;
     }
-    function ver(){ ["pasos-hoy-display","pasos-inicio"].forEach(function(id){ var x = document.getElementById(id); if(x) x.textContent = (getPasosHoy() + sueltos).toLocaleString("es-EC"); }); avisa(); if(sueltos >= 25) guardar(); }
+    function ver(){ ["pasos-hoy-display","pasos-inicio","pasos-entrena"].forEach(function(id){ var x = document.getElementById(id); if(x) x.textContent = (getPasosHoy() + sueltos).toLocaleString("es-EC"); }); avisa(); if(sueltos >= 25) guardar(); }
     function guardar(){ if(!sueltos) return; var n = sueltos; sueltos = 0; guardarPasos(getPasosHoy() + n, "sensor"); }
     function escuchar(){ if(on) return; on = true; desde = Date.now(); window.addEventListener("devicemotion", mover); }
     function recuerda(v){ try { localStorage.setItem("fitapp_pasos_on", v ? "1" : "0"); } catch(e){} avisa(); }
@@ -175,25 +166,16 @@
       if(racha >= 6 && Date.now() - ultimo < 2500) return "camina";
       return Date.now() - senal < 4000 ? "listo" : Date.now() - desde < 4000 ? "espera" : "callado";
     }
-    var DICE = { sin:["Aquí no hay sensor de pasos", "Abre FitApp en tu celular."], apagado:["El contador está apagado", "Actívalo para sumar tus pasos."], camina:["Contando tus pasos", "Vas bien, sigue."], listo:["Contador encendido", "Camina y el número sube solo."], espera:["Encendiendo el contador", "Un momento."], callado:["No llega señal del sensor", "Revisa el permiso de movimiento de tu celular."] };
-    // Prueba de 10 pasos: la persona ve con sus ojos que sí cuenta
-    function probar(){
-      var h, reloj;
-      function pinta(){
-        var e = estado(), v = Math.min(10, e === "sin" || e === "apagado" || Date.now() - ultimo > 2500 ? 0 : racha), c = h.cuerpo;
-        if(c.dataset.ya) return;
-        c.querySelector(".pr b").textContent = v; c.querySelector(".pr").classList.toggle("va", v > 0); c.querySelector(".pr circle + circle").style.strokeDashoffset = 100 - v*10;
-        c.querySelector("h1").textContent = v >= 10 ? "Sí cuenta" : e === "camina" || e === "listo" ? "Camina 10 pasos" : DICE[e][0];
-        c.querySelector(".sub").textContent = v >= 10 ? "Tus pasos se suman mientras FitApp está abierta en pantalla." : e === "camina" || e === "listo" ? "Lleva el celular en la mano o en el bolsillo, con la pantalla encendida." : DICE[e][1];
-        c.querySelector("#pr-on").hidden = e !== "apagado";
-        if(v >= 10){ c.dataset.ya = 1; c.querySelector(".pr").classList.add("ok"); if(navigator.vibrate) navigator.vibrate(30); }
-      }
-      h = window.IOS.hoja("<div class='pr'><svg viewBox='0 0 36 36' aria-hidden='true'><circle cx='18' cy='18' r='15.900' pathLength='100'/><circle cx='18' cy='18' r='15.900' pathLength='100'/></svg><b>0</b></div><h1 aria-live='polite'></h1><p class='sub'></p><div style='padding:0 16px 20px'><button class='bt' id='pr-on' hidden>Activar</button></div>" +
-        "<div class='gl'><div class='gl-c'><button class='gl-f' id='pr-man'><span class='gl-x'>Anotar mis pasos a mano</span>" + window.IOS.FL + "</button></div><div class='gl-n'>Con la app cerrada no cuenta. Al volver, copia el número de Salud o Samsung Health.</div></div>", { titulo:"Mis pasos", alCerrar:function(){ clearInterval(reloj); document.removeEventListener("fitapp:pasos", pinta); } });
-      h.cuerpo.querySelector("#pr-on").onclick = function(){ empezar().then(pinta, function(e){ window.mostrarToast(e.message); }); };
-      h.cuerpo.querySelector("#pr-man").onclick = function(){ h.cerrar(); window.irAPagina("cardio"); };
-      document.addEventListener("fitapp:pasos", pinta); reloj = setInterval(pinta, 1000); pinta();
+    var DICE = { sin:["Los pasos se cuentan en tu celular", "Abre FitApp ahí y suma sola."], apagado:["Cuenta mis pasos", "Da el permiso una vez y empieza sola."], camina:["Contando tus pasos", "Vas caminando ahora mismo."], listo:["Contando tus pasos", "Suma sola con FitApp abierta."], espera:["Encendiendo", "Un momento."], callado:["El sensor no responde", "Toca para volver a dar el permiso."] };
+    // La misma fila en Inicio y en Pasos: dice si está contando y, si falta el permiso, lo pide ahí mismo
+    function pinta(x){ var t = document.getElementById("btn-toggle-cardio"); if(t){ var on2 = window.Pasos.activo(); t.hidden = !on2; t.setAttribute("aria-checked", on2); } if(!x) return; var e = estado(), d = DICE[e]; x.dataset.e = e; x.querySelector("b").textContent = d[0]; x.querySelector("small").textContent = d[1]; x.querySelector("em").hidden = e !== "apagado" && e !== "callado"; }
+    function tocar(){
+      var e = estado(); if(e === "sin") return;
+      if(e === "apagado" || e === "callado"){ if(e === "callado") on = false; empezar().then(function(){ if(navigator.vibrate) navigator.vibrate(20); }, function(x){ window.mostrarToast(x.message); }); return; }
+      if(document.getElementById("page-cardio").style.display === "none") window.irAPagina("cardio");
     }
+    setInterval(function(){ pinta(document.getElementById("btn-pasos")); pinta(document.getElementById("cd-pv")); }, 1500);
+    document.addEventListener("fitapp:pasos", function(){ pinta(document.getElementById("btn-pasos")); pinta(document.getElementById("cd-pv")); });
     function empezar(){
       var D = window.DeviceMotionEvent;
       if(!D || !matchMedia("(pointer:coarse)").matches) return Promise.reject(new Error("Este equipo no tiene sensor de movimiento."));
@@ -201,7 +183,7 @@
       return p.then(function(x){ if(x !== "granted"){ recuerda(0); throw new Error("Falta el permiso de movimiento."); } escuchar(); recuerda(1); }, function(){ throw new Error("Toca otra vez para dar el permiso."); });
     }
     document.addEventListener("visibilitychange", function(){ if(document.hidden && window.ALUMNO_ID) guardar(); });
-    return { probar:probar, estado:estado, dice:function(){ return DICE[estado()]; }, hoy:function(){ return getPasosHoy() + sueltos; }, empezar:empezar, guardar:guardar, activo:function(){ return on; },
+    return { pinta:pinta, tocar:tocar, estado:estado, dice:function(){ return DICE[estado()]; }, hoy:function(){ return getPasosHoy() + sueltos; }, empezar:empezar, guardar:guardar, activo:function(){ return on; },
       parar:function(){ guardar(); on = false; window.removeEventListener("devicemotion", mover); recuerda(0); },
       // Arranca solo desde el registro, salvo que la persona lo apague. En iPhone hace falta un toque para el permiso
       reanudar:function(){

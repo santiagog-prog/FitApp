@@ -48,9 +48,15 @@
     var n = Math.round(Math.max(17, Math.min(gana ? 32 : 38, imc)));
     return "../assets/cuerpo/" + (mujer ? "m" : "h") + "-" + (gana ? "f" : "") + n + ".webp";
   }
+  // Figura de hoy y de la meta, para la tarjeta de Progreso
+  function figuras(){
+    var o = datos(); if(o.medico || !o.peso || !o.alt || (o.edad && o.edad < 18)) return null;
+    var m2 = Math.pow(o.alt/100,2), x = Math.max(18.5*m2, o.meta || (o.obj === "bajar" ? o.peso*.93 : o.obj === "subir" ? o.peso*1.04 : o.peso)), mujer = /mujer|fem/i.test(o.a.genero || o.i.genero || "");
+    return [cuerpo(o.peso/m2, mujer), cuerpo(x/m2, mujer, x - o.peso > -.3 && o.peso/m2 < 26)];
+  }
   function cambio(){
     var o = datos();
-    if(o.medico || !o.peso || !o.alt || (o.edad && o.edad < 18)){ window.IOS.hoja("<h1>Tu cambio, sin números</h1><p class='sub'>" + (o.medico ? "Por lo que marcaste en tu salud, aquí no hablamos de peso. Fíjate en cómo duermes, tu energía y tu fuerza." : "Falta tu peso o tu altura. Complétalos en Peso y medidas.") + "</p>", { titulo:"Mi cambio" }); return; }
+    if(o.medico || !o.peso || !o.alt || (o.edad && o.edad < 18)){ window.IOS.hoja("<h1>Tu cambio, sin números</h1><p class='sub'>" + (o.medico ? "Por lo que marcaste en tu salud, aquí no hablamos de peso. Fíjate en cómo duermes, tu energía y tu fuerza." : "Falta tu peso o tu altura. Complétalos en Perfil, Mis datos y altura.") + "</p>", { titulo:"Mi cambio" }); return; }
     var m2 = Math.pow(o.alt/100,2), sano = [Math.ceil(18.5*m2), Math.floor(25*m2)], min = Math.max(sano[0], Math.floor(o.peso*.75)), max = Math.ceil(o.peso*1.2), v = Math.min(max, Math.max(min, o.meta || (o.obj === "bajar" ? o.peso*.93 : o.obj === "subir" ? o.peso*1.04 : o.peso))), mujer = /mujer|fem/i.test(o.a.genero || o.i.genero || "");
     if(min >= max) max = min + 1;
     var h = window.IOS.hoja("<div class='cb' style='margin-top:6px'><div class='cb-f'><figure><img alt='' width='612' height='640' src='" + cuerpo(o.peso/m2, mujer) + "'><b>Hoy</b><small>" + num(o.peso,1) + " kg</small></figure><figure id='cb-m'><img alt='' width='612' height='640'><b>Tu meta</b><small></small></figure></div><input type='range' aria-label='Peso meta' min='" + min + "' max='" + max + "' step='0.5' value='" + v + "'><p id='cb-t' class='gl-n' style='padding:0;text-align:center;font-size:16px' aria-live='polite'></p></div>" +
@@ -67,5 +73,5 @@
     h.pie.firstChild.onclick = function(){ h.cerrar(); window.irAPagina("fotos"); };
   }
   window.Asesor = { abrir:abrir, datos:datos, prioridad:prioridad };
-  window.Cambio = { abrir:cambio };
+  window.Cambio = { abrir:cambio, figuras:figuras };
 })();

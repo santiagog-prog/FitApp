@@ -13,7 +13,11 @@
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return "&#" + c.charCodeAt(0) + ";"; }); }
   function vista(l){ var m = l.filter(function(p){ return p.respuesta; }).map(function(p){ return p.id; }); return m.length ? Math.max.apply(0, m) : 0; }
 
-  function abrir(sobre){
+  // Tarjeta del Inicio: preguntas de ejemplo que ya se responden con un toque
+  function tarjeta(){ return "<section class='aq'><button class='aq-t' data-ay><span><b>Pregúntame lo que sea</b><small>Tu rutina, tu comida o un dolor</small></span>" + window.icono("chat", 30) + "</button><div>" + [1,2,0,3].map(function(i){ return "<button data-ay='" + i + "'>" + COMUNES[i][0] + "</button>"; }).join("") + "</div></section>"; }
+  document.addEventListener("click", function(e){ var b = e.target.closest && e.target.closest("[data-ay]"); if(b) abrir("", b.dataset.ay); });
+
+  function abrir(sobre, cual){
     sobre = typeof sobre === "string" ? sobre : "";
     var m = document.createElement("div");
     m.className = "av-fondo"; m.id = "ay";
@@ -54,10 +58,11 @@
       }).catch(function(){});
     }
     lista();
+    if(typeof cual === "string" && cual) m.querySelector(".ay-chips [data-i='" + cual + "']").click();
   }
   function punto(si){ var b = document.getElementById("ah-btn-ayuda"); if(!b) return; var d = b.querySelector(".badge-dot"); if(d) d.remove(); if(si) b.insertAdjacentHTML("beforeend", "<span class='badge-dot'></span>"); }
 
-  window.Ayuda = { abrir:abrir, revisar:function(){
+  window.Ayuda = { abrir:abrir, tarjeta:tarjeta, revisar:function(){
     window.db.getPreguntas().then(function(l){ punto(vista(l) > +(localStorage.getItem("fitapp_ay_visto")||0)); }).catch(function(){});
   } };
 })();

@@ -95,6 +95,7 @@
     { c:"alergias", multi:1, t:"¿Qué no puedes comer?", s:"Lo sacamos de tu menú.", o:["Lácteos","Gluten","Huevo","Mariscos y pescado","Carne y pollo","Maní y frutos secos","Soya",TODO], si:sano },
     { g:"comida", c:"proteinas", multi:1, t:"¿Qué te gusta más?", s:"Tu menú sale con esto. Marca varios.", o:["Pollo","Carne de res","Pescado","Atún","Camarón","Huevo","Queso y yogur","Lenteja y fréjol","Tofu"], solo:1, si:sano },
     { g:"comida", c:"acompanan", multi:1, t:"¿Con qué lo acompañas?", s:"Marca varios.", o:["Arroz","Papa","Verde","Yuca","Camote","Quinua","Choclo","Pan","Avena"], solo:1, si:sano },
+    { ver:gustosP, si:sano },
     { g:"comida", c:"comidas", t:"¿Cuántas veces comes al día?", o:["3 comidas","4 comidas","5 comidas"], si:sano },
     { g:"comida", c:"cocina", t:"¿Cuánto tiempo tienes para cocinar?", o:["10 minutos","30 minutos","Lo que haga falta"], si:sano },
     { ver:analizar, pasa:1 },
@@ -118,6 +119,15 @@
     m.innerHTML = html; m.classList.remove("entra"); void m.offsetWidth; m.classList.add("entra"); window.scrollTo(0,0);
   }
   function el(id){ return document.getElementById(id); }
+  // Con sus palabras: qué le gusta y qué no. Se puede saltar
+  function gustosP(){
+    var C = R.comida = R.comida || {}, G = window.Gustos, t;
+    pon("<h1>¿Algo que no te guste, o que te encante?</h1><p class='sub'>Escríbelo como hablas. Tu menú sale así desde el primer día.</p><textarea id='gu' rows='4' maxlength='600' aria-label='Tus gustos' placeholder='No me gusta el tomate. Me encanta el encebollado.'></textarea><div id='gu-r' role='status'></div><div class='pie'><button class='btn' id='ok'></button></div>");
+    t = el("gu"); t.value = (C.gustos || {}).texto || "";
+    function mira(){ el("gu-r").innerHTML = G.fichas(G.leer(t.value)); el("ok").textContent = t.value.trim() ? "Continuar" : "Me da igual"; }
+    t.oninput = mira; mira();
+    el("ok").onclick = function(){ var x = t.value.trim(); if(x) C.gustos = Object.assign(G.leer(x), { texto:x }); else delete C.gustos; sigue(); };
+  }
   function pintar(){
     var i = hist[hist.length-1], p = P[i], pct = Math.round((i+1)/P.length*100);
     el("fill").style.width = pct + "%"; el("barra").setAttribute("aria-valuenow", pct);

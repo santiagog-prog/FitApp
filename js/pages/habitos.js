@@ -27,12 +27,12 @@
     var html = "<div style='padding-top:4px;'>";
 
     // Banner progreso
-    html += "<div style='margin:0 20px 16px;background:var(--surface);border-radius:16px;padding:20px;border:1px solid var(--border);box-shadow:var(--shadow-card);'>" +
+    html += "<div class='hb-t' style='background-image:url(../assets/fotos/habitos.webp)'>" +
       "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;'>" +
-        "<div><div style='font-size:26px;font-weight:800;color:var(--accent-text);'>" + hechoHoy + "/" + totalHoy + "</div>" +
-        "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>completados hoy</div></div>" +
+        "<div><div style='font-size:34px;font-weight:800;letter-spacing:-1px;'>" + (totalHoy ? hechoHoy + " de " + totalHoy : "Empieza con uno") + "</div>" +
+        "<div style='font-size:15px;margin-top:2px;'>" + (totalHoy && hechoHoy >= totalHoy ? "Todos hechos hoy" : totalHoy ? "hechos hoy" : "Pequeño, todos los días") + "</div></div>" +
       "</div>" +
-      "<div style='background:var(--surface3);border-radius:99px;height:6px;overflow:hidden;'>" +
+      "<div style='background:rgba(255,255,255,.35);border-radius:99px;height:8px;overflow:hidden;'>" +
         "<div style='width:" + pct + "%;height:100%;background:var(--accent);border-radius:99px;transition:width .4s;'></div>" +
       "</div></div>";
 

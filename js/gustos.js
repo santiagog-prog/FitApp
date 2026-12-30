@@ -89,9 +89,27 @@
     "Verde con fréjol y aguacate":[20,"Cocina el verde pelado 15 a 20 minutos y májalo.","Calienta el fréjol y sirve con el aguacate y la papaya."],
     "Omelette de queso con pan":[8,"Bate los huevos con una pizca de sal.","Cocínalos a fuego bajo, pon el queso en el centro y dobla.","Sirve con el pan tostado y la manzana."],
     "Avena con leche y manzana":[8,"Cocina la avena en la leche 5 minutos, moviendo.","Sirve con la manzana en cubos, canela y maní."],
-    "Tofu revuelto con papa":[20,"Cocina la papa en cubos 12 minutos.","Desmenuza el tofu y saltéalo 5 minutos con sal y cúrcuma.","Mezcla con la papa y sirve con la ensalada."]
+    "Tofu revuelto con papa":[20,"Cocina la papa en cubos 12 minutos.","Desmenuza el tofu y saltéalo 5 minutos con sal y cúrcuma.","Mezcla con la papa y sirve con la ensalada."],
+    "Avena con yogur y guineo":[5,"Remoja la avena en el yogur 5 minutos, o déjala en la refrigeradora desde la noche.","Corta el guineo en rodajas y ponlo encima."],
+    "Sánduche de pollo":[15,"Sazona el pollo con sal y limón y ásalo 6 minutos por lado, hasta que no quede rosado por dentro.","Córtalo en tiras y tuesta el pan.","Arma el sánduche con lo demás que sale en tu lista."],
+    "Yogur con quinua y fruta":[5,"Usa quinua ya cocida y fría.","Mézclala con el yogur.","Pon la fruta en cubos encima."],
+    "Quinua tibia con guineo":[8,"Calienta la quinua cocida con un poco de agua o leche y canela, 4 minutos a fuego bajo.","Aplasta la mitad del guineo y mézclalo para endulzar.","Sirve con el resto encima."],
+    "Tostadas con queso y papaya":[6,"Tuesta el pan.","Pon el queso encima mientras está caliente para que se ablande.","Sirve con la papaya en cubos."],
+    "Choclo con huevo y queso":[20,"Cocina el choclo en agua con sal 15 minutos.","Cocina los huevos 10 minutos en agua hirviendo y pélalos.","Sirve con el queso en cubos."],
+    "Pan con atún y aguacate":[7,"Escurre bien el atún y mézclalo con limón{cebolla: y cebolla picada}.","Tuesta el pan y aplasta encima el aguacate con sal.","Pon el atún encima."],
+    "Avena con guineo y maní":[8,"Cocina la avena en agua con canela 5 minutos, moviendo.","Agrega el guineo en rodajas.","Pon el maní encima."],
+    "Yogur con guineo":[2,"Corta el guineo en rodajas.","Mézclalo con el yogur bien frío."],
+    "Choclo con queso":[16,"Cocina el choclo en agua con sal 15 minutos.","Sírvelo caliente con el queso."],
+    "Huevo cocido y fruta":[12,"Pon los huevos en agua hirviendo 10 minutos.","Pásalos a agua fría para pelarlos fácil.","Sirve con la fruta."],
+    "Pan con queso":[4,"Pon el queso sobre el pan.","Tuéstalo en sartén tapado 3 minutos, hasta que se ablande."],
+    "Guineo con maní":[1,"Pela el guineo y córtalo en rodajas.","Cómelo con el maní. Mide la porción antes."],
+    "Choclo tierno y papaya":[16,"Cocina el choclo en agua con sal 15 minutos.","Sirve con la papaya en cubos y limón."],
+    "Guineo y manzana":[2,"Lava la manzana y córtala con cáscara.","Mézclala con el guineo en rodajas y unas gotas de limón."],
+    "Yogur con manzana y maní":[3,"Corta la manzana en cubos, con cáscara.","Mézclala con el yogur y canela.","Pon el maní encima."],
+    "Tostada con aguacate":[5,"Tuesta el pan.","Aplasta el aguacate con limón y sal{tomate:. Agrega tomate si te provoca}.","Úntalo en el pan."],
+    "Papaya con yogur":[3,"Corta la papaya en cubos.","Pon el yogur frío encima."]
   };
-  function mios(){ var mc = window.db.getDato(window.ALUMNO_ID, "mi_comida") || {}; return (mc.r || {}).gustos || null; }
+  function mios(){ var mc = window.db.getDato(window.ALUMNO_ID, "mi_comida") || {}; return (mc.r || {}).gustos || ((window.db.getDato(window.ALUMNO_ID, "intake") || {}).comida || {}).gustos || null; }
   function limpia(t, sin){ return t.replace(/\{([a-z]+):([^}]*)\}/g, function(_, k, x){ return sin.indexOf(k) >= 0 ? "" : x; }).replace(/,(\s*[.,])/g, "$1").replace(/\by y\b/g, "y").replace(/\bcon y\b/g, "con").replace(/Sofríe y comino/, "Tuesta el comino").replace(/\s+/g, " ").replace(/\s([.,])/g, "$1"); }
   function pasos(nombre, sin){ var r = R[nombre]; return r ? r.slice(1).map(function(t){ return limpia(t, sin || []); }) : null; }
   function receta(op){
@@ -101,30 +119,52 @@
       "<section class='gl'><div class='gl-t'>Cómo se hace</div><ol class='rc'>" + pasos(op.nombre, sin).map(function(p){ return "<li>" + p + "</li>"; }).join("") + "</ol></section>", { alta:true, titulo:"Receta" });
   }
 
-  // ── ESCRIBIR ──
-  function abrir(){
+  // ── CAMBIAR EL MENÚ ── lee lo escrito, rehace el plan con las mismas calorías y devuelve qué cambió
+  function aplica(texto){
     var id = window.ALUMNO_ID, a = window.db.getAlumnoPorId(id), G = window.FITAPP_GEN, intake = window.db.getDato(id, "intake") || {}, base = window.db.getPlanPorId(a.plan_alimentacion_id), mc = window.db.getDato(id, "mi_comida") || {};
-    if(G.salud(intake).length || !base || !+base.calorias_objetivo || !(base.macros||{}).proteina){ window.Comida.encuesta(); return; } // ahí se explica qué falta
-    var antes = (mc.r || {}).gustos || {}, h = window.IOS.hoja("<h1>¿Qué te gusta y qué no?</h1><p class='sub'>Escríbelo como hablas.</p><div class='gu'><textarea id='gu-t' rows='3' maxlength='300' aria-label='Tus gustos' placeholder='No me gusta el tomate. Me gusta el encebollado.'>" + window.IOS.esc(antes.texto) + "</textarea><div id='gu-r' role='status'></div></div>", { alta:true, titulo:"Tus gustos", pie:"<button class='bt' disabled>Cambiar mi menú</button>" });
+    if(G.salud(intake).length || !base || !+base.calorias_objetivo || !(base.macros||{}).proteina){ window.Comida.encuesta(); return null; } // ahí se explica qué falta
+    var g = leer(texto); g.texto = texto;
+    var R2 = Object.assign({}, intake.comida, { alergias:(intake.alergias||[]) }, mc.r, { gustos:g });
+    var plan = G.plan({ objetivos:intake.objetivos || base.objetivo, alergias:(R2.alergias||[]).filter(function(x){ return G.EVITA[x]; }), comida:R2 }, { kcal:+base.calorias_objetivo, prot:+base.macros.proteina }, "mi_comida");
+    if(!plan || plan.comidas.length < 3 || plan.comidas.some(function(c){ return c.opciones.length < 2; })){ window.mostrarToast("Sin tantas cosas no alcanza para un menú. Deja alguna."); return null; }
+    window.db.setDato(id, "mi_comida", { r:R2, plan:plan, fecha:new Date().toISOString() });
+    var hoy = window.db.fechaHoy(), n = window.db.getNutricion(id, hoy), limpio = !Object.keys(n.comidos||{}).some(function(k){ return n.comidos[k]; }), fav = null;
+    if(limpio){ n.opciones = {}; n.comidos = {}; n.reemplazos = {}; }
+    // El plato que pidió va hoy mismo, si todavía no marca nada
+    plan.comidas.forEach(function(c, ci){ c.opciones.forEach(function(o, oi){ if(!fav && g.platos.indexOf(o.nombre) >= 0){ fav = o; if(limpio) n.opciones[ci] = oi; } }); });
+    if(limpio) window.db.saveNutricion(id, hoy, n);
+    return { g:g, plan:plan, fav:fav, hoy:limpio };
+  }
+
+  // ── "NO ME GUSTA ESTO" ── desde un plato: se toca lo que no gusta, o se comenta
+  function plato(op){
+    if(!op) return;
+    var txt = plano(op.nombre + " " + (op.alimentos||[]).map(function(x){ return x.nombre; }).join(" ")), corto = (CORTO[op.nombre] || plano(op.nombre).replace(/[^a-z ]/g, "")).split("|")[0].replace(/\(.*/, "");
+    var l = Object.keys(ING).filter(function(k){ return new RegExp("(^|[^a-z])(" + ING[k] + ")(?![a-z])").test(txt); });
+    if(l.indexOf("ensalada") >= 0) l = l.concat(["tomate","cebolla","pepino"]);
+    var sel = {}, h = window.IOS.hoja("<h1>¿Qué no te gusta?</h1><p class='sub'>" + window.IOS.esc(op.nombre) + "</p><div class='gp'>" + l.map(function(k){ return "<button data-k='" + k + "' aria-pressed='false'>" + May(dice(k)) + "</button>"; }).join("") + "<button data-k='*' aria-pressed='false'>Todo el plato</button></div><div class='gu'><textarea id='gu-t' rows='2' maxlength='140' aria-label='Tu comentario' placeholder='O cuéntame: sin cebolla, prefiero pescado'></textarea></div>", { titulo:"Este plato", izq:"Cancelar", pie:"<button class='bt' disabled>Cambiarlo</button>" });
+    var t = h.cuerpo.querySelector("#gu-t"), b = h.pie.firstChild;
+    function mira(){ b.disabled = !Object.keys(sel).length && vacio(leer(t.value)); }
+    h.cuerpo.addEventListener("click", function(e){ var x = e.target.closest("[data-k]"); if(!x) return; var k = x.dataset.k; if(sel[k]) delete sel[k]; else sel[k] = 1; x.setAttribute("aria-pressed", !!sel[k]); mira(); });
+    t.addEventListener("input", mira);
+    b.onclick = function(){
+      var nuevo = Object.keys(sel).map(function(k){ return "No me gusta " + (k === "*" ? corto : plano(dice(k))); }).concat(t.value.trim() || []).join(". "), antes = (mios() || {}).texto || "";
+      var r = aplica((antes ? antes.replace(/[.\s]+$/, "") + ". " : "") + nuevo); if(!r) return;
+      h.cerrar(); window.mostrarToast("Listo. Cambié tu menú, con las mismas calorías");
+      ["inicio","nutricion"].forEach(function(p){ if(document.getElementById("page-" + p).style.display !== "none") window["init_" + p](); });
+    };
+  }
+
+  // ── TODOS MIS GUSTOS ──
+  function abrir(){
+    var antes = mios() || {}, h = window.IOS.hoja("<h1>¿Qué te gusta y qué no?</h1><p class='sub'>Escríbelo como hablas.</p><div class='gu'><textarea id='gu-t' rows='3' maxlength='600' aria-label='Tus gustos' placeholder='No me gusta el tomate. Me gusta el encebollado.'>" + window.IOS.esc(antes.texto) + "</textarea><div id='gu-r' role='status'></div></div>", { alta:true, titulo:"Tus gustos", pie:"<button class='bt' disabled>Cambiar mi menú</button>" });
     var t = h.cuerpo.querySelector("#gu-t"), r = h.cuerpo.querySelector("#gu-r"), b = h.pie.firstChild, g;
     function mira(){
       g = leer(t.value); b.disabled = vacio(g) && !(antes.texto && !t.value.trim());
       r.innerHTML = fichas(g) + (g.alergia.length ? "<p class='gl-n'>Si es alergia, revisa siempre los ingredientes antes de comer.</p>" : "") + (t.value.trim().length > 12 && vacio(g) ? "<p class='gl-n'>Escribe un alimento o un plato, por ejemplo: tomate, pescado, seco de pollo.</p>" : "");
     }
     t.addEventListener("input", mira); mira(); setTimeout(function(){ t.focus({ preventScroll:true }); }, 350);
-    b.onclick = function(){
-      g.texto = t.value.trim();
-      var R2 = Object.assign({}, intake.comida, { alergias:(intake.alergias||[]) }, mc.r, { gustos:g });
-      var plan = G.plan({ objetivos:intake.objetivos || base.objetivo, alergias:(R2.alergias||[]).filter(function(x){ return G.EVITA[x]; }), comida:R2 }, { kcal:+base.calorias_objetivo, prot:+base.macros.proteina }, "mi_comida");
-      if(!plan || plan.comidas.length < 3 || plan.comidas.some(function(c){ return c.opciones.length < 2; })){ window.mostrarToast("Sin tantas cosas no alcanza para un menú. Deja alguna."); return; }
-      window.db.setDato(id, "mi_comida", { r:R2, plan:plan, fecha:new Date().toISOString() });
-      var hoy = window.db.fechaHoy(), n = window.db.getNutricion(id, hoy), limpio = !Object.keys(n.comidos||{}).some(function(k){ return n.comidos[k]; }), fav = null;
-      if(limpio){ n.opciones = {}; n.comidos = {}; n.reemplazos = {}; }
-      // El plato que pidió va hoy mismo, si todavía no marca nada
-      plan.comidas.forEach(function(c, ci){ c.opciones.forEach(function(o, oi){ if(!fav && g.platos.indexOf(o.nombre) >= 0){ fav = o; if(limpio) n.opciones[ci] = oi; } }); });
-      if(limpio) window.db.saveNutricion(id, hoy, n);
-      h.cerrar(); listo(g, plan, fav, limpio);
-    };
+    b.onclick = function(){ var x = aplica(t.value.trim()); if(x){ h.cerrar(); listo(x.g, x.plan, x.fav, x.hoy); } };
   }
   function listo(g, plan, fav, hoy){
     var perdidos = g.platos.filter(function(p){ return !plan.comidas.some(function(c){ return c.opciones.some(function(o){ return o.nombre === p; }); }); });
@@ -134,9 +174,10 @@
     var v = h.cuerpo.querySelector("#gu-v"); if(v) v.onclick = function(){ receta(fav); };
     h.pie.firstChild.onclick = function(){ h.cerrar(); window.irAPagina("nutricion"); };
   }
-  window.Gustos = { nombre:function(k){ return DICE[k] || k; }, hay:function(t, k){ var p = ING[k] || VER[k]; return !!p && new RegExp("(^|[^a-z])(" + p + ")(?![a-z])").test(plano(t)); }, abrir:abrir, leer:leer, receta:receta, tiene:function(n){ return !!R[n]; }, pasos:pasos, RECETAS:R };
+  window.Gustos = { nombre:function(k){ return DICE[k] || k; }, hay:function(t, k){ var p = ING[k] || VER[k]; return !!p && new RegExp("(^|[^a-z])(" + p + ")(?![a-z])").test(plano(t)); }, abrir:abrir, plato:plato, fichas:fichas, leer:leer, receta:receta, tiene:function(n){ return !!R[n]; }, pasos:pasos, RECETAS:R };
   document.addEventListener("click", function(e){
-    var b = e.target.closest && e.target.closest("[data-receta]"); if(!b) return; e.stopPropagation();
+    var b = e.target.closest && e.target.closest("[data-receta],[data-nogusta]"); if(!b) return; e.stopPropagation();
+    if(b.dataset.nogusta){ var y = b.dataset.nogusta.split("_"), q = window.db.getPlanPorId(window.db.getAlumnoPorId(window.ALUMNO_ID).plan_alimentacion_id); plato(q.comidas[+y[0]].opciones[+y[1]]); return; }
     var a = window.db.getAlumnoPorId(window.ALUMNO_ID), p = window.db.getPlanPorId(a.plan_alimentacion_id), x = b.dataset.receta.split("_"); receta(p.comidas[+x[0]].opciones[+x[1]]);
   });
 })();

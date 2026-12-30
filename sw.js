@@ -2,7 +2,7 @@
 // Strategy: pre-cache app shell on install, stale-while-revalidate for assets,
 // network-first for navigation. Works offline indefinitely.
 
-var CACHE = "fitapp-shell-v20261230d";
+var CACHE = "fitapp-shell-v20261230e";
 
 // App shell — files that must be available offline
 var SHELL = [
@@ -24,7 +24,18 @@ var SHELL = [
   "./js/gustos.js",
   "./js/metas.js",
   "./js/escaner.js",
+  "./js/lector/lector.js",
+  "./js/lector/zxing_reader.wasm",
   "./js/gimnasios.js",
+  "./js/sueno.js",
+  "./js/cuerpo.js",
+  "./js/premios.js",
+  "./js/compu.js",
+  "./assets/fotos/ejercicio.webp",
+  "./assets/fotos/comida.webp",
+  "./assets/fotos/caminar.webp",
+  "./assets/fotos/descanso.webp",
+  "./assets/fotos/habitos.webp",
   "./js/asesor.js",
   "./styles/ios.css",
   "./js/config.js",

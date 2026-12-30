@@ -200,7 +200,7 @@
         '</div>' +
         (elegida ? '<div class="ncb-kcal">' + (elegida.calorias_total || 0) + ' kcal</div>' : '') +
         window.IOS.FL +
-      '</div>' + (elegida && window.Gustos.tiene(elegida.nombre) ? '<button class="rc-b" data-receta="' + ci + '_' + (estado.opciones[ci]||0) + '">Cómo se hace</button>' : '');
+      '</div>' + (elegida && window.Gustos.tiene(elegida.nombre) ? '<button class="rc-b" data-receta="' + ci + '_' + (estado.opciones[ci]||0) + '">Cómo se hace</button>' : '') + (elegida && elegida.alimentos && elegida.alimentos.length ? '<button class="rc-b" data-nogusta="' + ci + '_' + (estado.opciones[ci]||0) + '">No me gusta esto</button>' : '');
 
     // Los otros platos, siempre a la vista. Al terminar de comer ya no hacen falta
     var nOp = (comida.opciones||[]).length, comio = elegida && elegida.alimentos.length && elegida.alimentos.every(function(_, k){ return estado.comidos && estado.comidos[ci + "_" + k] === true; });

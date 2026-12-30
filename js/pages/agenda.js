@@ -198,6 +198,8 @@
     var diaRutina = getDiaRutinaEfectivo(alumno, rutina, state.selectedDate);
     var tareasSel = tareasDelDia(alumno, rutina, registros, state.selectedDate);
 
+    function foto(k, id, t, d, ok, barra){ return "<button class='pi an2" + (ok ? " ok" : "") + "' id='" + id + "' style='background-image:url(../assets/fotos/" + k + ".webp)'><b>" + t + "</b><small>" + d + "</small>" + (barra >= 0 ? "<i class='pi-b'><i style='width:" + barra + "%'></i></i>" : "") + "</button>"; }
+    html += "<div class='ag-l'>";
     tareasSel.forEach(function(t){
       if(t.tipo === "entreno"){
         var tieneOverride = (function(){
@@ -220,42 +222,19 @@
           (tieneOverride ? "Restaurar rutina del día" : (esHoySel ? "Cambiar rutina de hoy" : "Cambiar rutina de este día")) +
         "</button>";
       } else if(t.tipo === "nutricion"){
-        html += "<div class='actividad-row" + (t.done ? " completada" : "") + "' id='ag-act-nutricion'>" +
-          "<div class='act-icon' style='background:rgba(52,199,89,0.12);'>" +
-            (t.done
-              ? "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#34C759' stroke-width='2.5' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>"
-              : window.icono('plato')) +
-          "</div>" +
-          "<div class='act-body'>" +
-            "<div class='act-nombre" + (t.done?" done":"") + "'>Plan de alimentación</div>" +
-            "<div class='act-estado'>" + (t.done ? "Registrado" : "Toca para registrar tus comidas") + "</div>" +
-          "</div>" +
-          "<span class='act-arrow'>›</span>" +
-        "</div>";
+        html += foto("comida", "ag-act-nutricion", "Plan de alimentación", t.done ? "Ya anotaste comida" : "Tu menú de hoy y cómo se hace", t.done);
       } else if(t.tipo === "pasos"){
-        html += "<div class='actividad-row" + (t.done ? " completada" : "") + "' id='ag-act-pasos'>" +
-          "<div class='act-icon' style='background:rgba(255,45,85,0.12);'>" +
-            (t.done
-              ? "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#FF2D55' stroke-width='2.5' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>"
-              : window.icono('caminar')) +
-          "</div>" +
-          "<div class='act-body'>" +
-            "<div class='act-nombre" + (t.done?" done":"") + "'>Caminar</div>" +
-            "<div class='act-estado'>" + t.pasos.toLocaleString("es") + " / " + t.meta.toLocaleString("es") + " pasos</div>" +
-          "</div>" +
-          "<span class='act-arrow'>›</span>" +
-        "</div>";
+        var pv = esHoySel ? Math.max(t.pasos, window.Pasos.hoy()) : t.pasos;
+        html += foto("caminar", "ag-act-pasos", "Caminar", "<span" + (esHoySel ? " id='pasos-entrena'" : "") + ">" + pv.toLocaleString("es-EC") + "</span> de " + t.meta.toLocaleString("es-EC") + " pasos", pv >= t.meta, Math.min(100, pv/t.meta*100));
       }
     });
+    html += "</div>";
 
     if(!rutina){
       html += "<div class='actividad-row'><div class='act-icon pendiente'>" + window.icono('pesa') + "</div>" +
         "<div class='act-body'><div class='act-nombre'>Tu rutina está en camino</div><div class='act-estado'>La verás aquí</div></div></div>";
     } else if(!diaRutina || diaRutina.tipo === "descanso"){
-      html += "<div class='actividad-row'>" +
-        "<div class='act-icon nutri'>" + window.icono('luna') + "</div>" +
-        "<div class='act-body'><div class='act-nombre'>Día de descanso</div><div class='act-estado'>Tu cuerpo mejora mientras descansa</div></div>" +
-      "</div>" +
+      html += "<div class='ag-l'>" + foto("descanso", "ag-act-sueno", "Día de descanso", window.Sueno.resumen().join(". ")) + "</div>" +
       "<button id='ag-cambiar-rutina' class='outline-btn' style='width:calc(100% - 32px);margin:0 16px 4px;font-family:inherit;font-size:13px;'>Quiero entrenar igual</button>";
     }
 
@@ -274,40 +253,9 @@
     var actNutricion = document.getElementById("ag-act-nutricion");
     if(actNutricion) actNutricion.addEventListener("click", function(){ window.irAPagina("nutricion"); });
     var actPasos = document.getElementById("ag-act-pasos");
-    if(actPasos) actPasos.addEventListener("click", function(){ abrirEditarPasos(state.selectedDate); });
-  }
-
-  // ── EDITAR PASOS DEL DÍA ──────────────────────────────────
-  function abrirEditarPasos(fecha){
-    var alumno = window.db.getAlumnoPorId(window.ALUMNO_ID);
-    var prog = window.db.getProgresoDiario(alumno.id, fecha);
-    var modal = document.createElement("div");
-    modal.className = "modal-celebracion";
-    modal.innerHTML =
-      "<div class='mc-card' style='text-align:center;'>" +
-        
-        "<h2 style='margin-bottom:4px;'>Caminar</h2>" +
-        "<div style='font-size:12px;color:var(--text-muted);margin-bottom:18px;'>Meta: " + window.db.metaDe(alumno.id, "pasos").toLocaleString("es") + " pasos</div>" +
-        "<input id='input-pasos-dia' type='number' min='0' max='100000' inputmode='numeric' aria-label='Pasos del día' placeholder='0' value='" + (prog.pasos||"") + "' " +
-          "style='width:100%;height:54px;background:var(--surface2);border:1px solid var(--border);border-radius:14px;text-align:center;color:var(--text);font-size:24px;font-weight:800;font-family:\"Space Mono\",monospace;margin-bottom:18px;'>" +
-        "<button class='pill-btn' id='btn-guardar-pasos'>Guardar</button>" +
-      "</div>";
-    document.body.appendChild(modal);
-    modal.addEventListener("click", function(e){ if(e.target===modal) modal.remove(); });
-    document.getElementById("btn-guardar-pasos").addEventListener("click", function(){
-      var val = parseInt(document.getElementById("input-pasos-dia").value, 10) || 0;
-      if(val < 0 || val > 100000){ window.mostrarToast("Revisa el número de pasos"); return; }
-      window.db.patchProgresoDiario(alumno.id, fecha, { pasos: val });
-      // Sincronizar también en localStorage para widget de Inicio y cardio.js offline
-      try {
-        var d2 = new Date(fecha+"T12:00"); var pad2 = function(n){ return n<10?"0"+n:""+n; };
-        var k2 = d2.getFullYear()+""+pad2(d2.getMonth()+1)+""+pad2(d2.getDate());
-        localStorage.setItem("fitapp_pasos_"+alumno.id+"_"+k2, JSON.stringify({pasos:val,fuente:"agenda"}));
-      } catch(e){}
-      modal.remove();
-      window.mostrarToast("✓ " + val.toLocaleString("es") + " pasos guardados");
-      renderLista();
-    });
+    if(actPasos) actPasos.addEventListener("click", function(){ window.irAPagina("cardio"); });
+    var actSueno = document.getElementById("ag-act-sueno");
+    if(actSueno) actSueno.addEventListener("click", window.Sueno.abrir);
   }
 
   // Agrupa ejercicios consecutivos que comparten el mismo ej.superserie

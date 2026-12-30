@@ -93,7 +93,7 @@
     tarjeta: function(){
       if(encendido() || localStorage.getItem("fitapp_av_no")) return "";
       var ya = instalada();
-      return "<div class='hm av-tarjeta'><span class='av-ic'>" + window.icono("campana", 20) + "</span><span><h2>" + (ya ? "Que no se te pase" : "Ponla en tu inicio") + "</h2><small>" + (ya ? "Te aviso cuando toca" : "Y recibe avisos") + "</small></span>" +
+      return "<div class='hm av-tarjeta'><span class='av-ic'>" + window.icono("campana", 20) + "</span><span><h2>" + (ya ? "Activa tus alarmas" : "Pon FitApp en tu inicio") + "</h2><small>" + (ya ? "Te avisa los días que entrenas" : "Se abre como app y te avisa") + "</small></span>" +
         "<button id='av-ir'>" + (ya ? "Activar" : "Ver cómo") + "</button><button id='av-x' aria-label='Ocultar'>✕</button></div>";
     },
     enlazar: function(p){
