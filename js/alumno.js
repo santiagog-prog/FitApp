@@ -28,7 +28,7 @@
   function showPage(pageId, noTransition){
     allPages.forEach(function(p){
       document.getElementById("page-" + p).style.display = "none";
-      var btn = document.querySelector('[data-tab="' + p + '"]');
+      var btn = document.querySelector('#bottom-nav [data-tab="' + p + '"]');
       if(btn) btn.classList.remove("active");
     });
     var el = document.getElementById("page-" + pageId);
@@ -68,7 +68,7 @@
     // Pantalla de carga mientras se obtienen los datos de Supabase
     var loadEl = document.createElement("div");
     loadEl.id = "db-loading-screen";
-    loadEl.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0A0A0A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;";
+    loadEl.style.cssText = "position:fixed;inset:0;z-index:99999;background:#E6E7E3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;";
     var LOGO_SMALL =
       '<svg width="56" height="56" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="96" height="96" rx="22" fill="#0F1500"/>' +
@@ -81,11 +81,11 @@
     function renderCargando(msg){
       loadEl.innerHTML =
         LOGO_SMALL +
-        '<div id="db-load-msg" style="color:#C8E000;font-weight:800;font-size:15px;letter-spacing:.5px;text-align:center;">' + (msg||"Cargando tu perfil...") + '</div>' +
-        '<div style="width:120px;height:3px;background:#1a1a1a;border-radius:99px;overflow:hidden;">' +
+        '<div id="db-load-msg" style="color:#1D1F1B;font-weight:800;font-size:15px;letter-spacing:.5px;text-align:center;">' + (msg||"Cargando tu perfil...") + '</div>' +
+        '<div style="width:120px;height:3px;background:#D6D8D2;border-radius:99px;overflow:hidden;">' +
           '<div id="db-load-bar" style="height:100%;width:0;background:#C8E000;border-radius:99px;transition:width 18s linear;"></div>' +
         '</div>' +
-        '<div id="db-load-sub" style="color:rgba(255,255,255,0.3);font-size:12px;text-align:center;max-width:220px;line-height:1.5;"></div>';
+        '<div id="db-load-sub" style="color:#62665E;font-size:12px;text-align:center;max-width:220px;line-height:1.5;"></div>';
     }
     renderCargando("Cargando tu perfil...");
     document.body.appendChild(loadEl);
@@ -111,8 +111,7 @@
           }
           clearTimeout(_slowTimer);
           loadEl.remove();
-          if(window.checkOnboarding && window.checkOnboarding()) return;
-          showPage("inicio", true); // sin transición: los tiles tienen su propia animación
+          showPage(window.entrenoAbierto && window.entrenoAbierto() ? "agenda" : "inicio", true); // sin transición: los tiles tienen su propia animación
         })
         .catch(function(err){
           if(err.codigo === "sin_sesion"){ window.db.clearSesion(); location.href = "../index.html"; return; }
@@ -124,15 +123,15 @@
             : "Sin conexión al servidor.<br>Reintentando...";
           loadEl.innerHTML =
             '<div style="text-align:center;padding:32px;max-width:280px;">' +
-              '<div style="font-size:40px;margin-bottom:14px;">📡</div>' +
-              '<div style="font-weight:800;font-size:16px;color:#fff;margin-bottom:8px;">No se pudo conectar</div>' +
-              '<div style="color:rgba(255,255,255,0.45);font-size:13px;line-height:1.5;margin-bottom:20px;">' + mensaje + '</div>' +
+              '' +
+              '<div style="font-weight:800;font-size:16px;color:#1D1F1B;margin-bottom:8px;">No se pudo conectar</div>' +
+              '<div style="color:#565A52;font-size:13px;line-height:1.5;margin-bottom:20px;">' + mensaje + '</div>' +
               '<button id="btn-reintentar" style="background:#C8E000;color:#0A0A0A;font-weight:800;font-size:14px;padding:12px 28px;border:none;border-radius:99px;cursor:pointer;margin-bottom:10px;display:block;width:100%;">Reintentar</button>' +
-              '<button id="btn-cerrar-sesion" style="background:transparent;color:rgba(255,255,255,0.3);font-size:12px;padding:8px;border:none;cursor:pointer;display:block;width:100%;">Cerrar sesión</button>' +
+              '<button id="btn-cerrar-sesion" style="background:transparent;color:#62665E;font-size:12px;padding:8px;border:none;cursor:pointer;display:block;width:100%;">Cerrar sesión</button>' +
             '</div>';
           // Reintentar manual
           document.getElementById("btn-reintentar").addEventListener("click", function(){
-            loadEl.innerHTML = '<div style="color:#C8E000;font-weight:800;font-size:15px;">Conectando...</div>';
+            loadEl.innerHTML = '<div style="color:#1D1F1B;font-weight:800;font-size:15px;">Conectando...</div>';
             setTimeout(intentarInit, 300);
           });
           // Cerrar sesión y volver al login
@@ -148,3 +147,9 @@
     intentarInit();
   });
 })();
+
+// Al volver a la app, trae los pasos que haya mandado el celular mientras tanto
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden || !window.ALUMNO_ID || !window.db || !window.db.traerSalud) return;
+  window.db.traerSalud().catch(function(){});
+});

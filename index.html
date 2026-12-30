@@ -4,391 +4,100 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FitApp</title>
-<!-- Auto-login: si ya hay sesión activa, redirige SIN mostrar la pantalla de login -->
-<script>try{var _as=JSON.parse(localStorage.getItem("fitapp_alumno_actual"));if(_as)location.replace("alumno/index.html");}catch(e){}</script>
-<link rel="manifest" href="manifest.json?v=20260618">
-<meta name="theme-color" content="#0A0A0A">
+<meta name="description" content="Tu rutina y tu comida, hechas para ti. Gratis, en 2 minutos.">
+<!-- Si ya hay sesión activa, entra directo -->
+<script>try{if(JSON.parse(localStorage.getItem("fitapp_alumno_actual")))location.replace("alumno/index.html");}catch(e){}</script>
+<link rel="manifest" href="manifest.json?v=20261229k">
+<meta name="theme-color" content="#E6E7E3">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FitApp">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Space+Mono:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  html,body{ background:#0A0A0A; color:#FFFFFF; font-family:'Inter',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-
-  /* ── 4 DÍGITOS ── */
-  .digits-row{ display:flex; gap:10px; justify-content:center; margin-bottom:14px; }
-  .digit-box{
-    width:60px; height:64px;
-    background:#1C1C1C; border:1.5px solid rgba(255,255,255,0.1);
-    border-radius:14px; font-size:26px; font-weight:700;
-    text-align:center; color:#FFFFFF; caret-color:#C8E000;
-    font-family:'Space Mono',monospace;
-    outline:none; transition:border-color .2s, background .2s;
-    -webkit-appearance:none; appearance:none;
-  }
-  .digit-box:focus{ border-color:#C8E000; background:#222; box-shadow:0 0 0 3px rgba(200,224,0,0.15); }
-  .digit-box.filled{ border-color:rgba(200,224,0,0.4); }
-  .error-msg{ color:#FF453A; font-size:12px; text-align:center; margin-bottom:10px; display:none; }
-
-  /* ── BOTONES ── */
-  .pill-btn{
-    display:flex; align-items:center; justify-content:center;
-    width:100%; height:52px; border:none; border-radius:50px;
-    font-size:16px; font-weight:700; cursor:pointer; font-family:'Inter',sans-serif;
-    transition:opacity .15s, transform .1s;
-  }
-  .pill-btn:active{ opacity:.8; transform:scale(.98); }
-  .pill-btn.accent{ background:#C8E000; color:#1C1C1E; }
-  .pill-btn.ghost{ background:rgba(255,255,255,0.06); color:#FFFFFF; border:1px solid rgba(255,255,255,0.1); }
-  .demo-hint{ text-align:center; font-size:11px; color:rgba(255,255,255,0.25); margin-top:10px; }
-
-  /* ── CONTINUAR ── */
-  .continuar-btn{
-    margin:0 16px 12px; padding:14px 20px;
-    background:rgba(52,199,89,0.1); border:1px solid rgba(52,199,89,0.3);
-    border-radius:16px; cursor:pointer;
-    display:none; align-items:center; gap:12px;
-  }
-  .continuar-btn .cb-icon{ font-size:22px; }
-  .continuar-btn .cb-text{ flex:1; }
-  .continuar-btn .cb-name{ font-size:14px; font-weight:700; color:#34C759; }
-  .continuar-btn .cb-sub{ font-size:11px; color:rgba(255,255,255,0.35); margin-top:1px; }
-  .continuar-btn .cb-arrow{ color:rgba(255,255,255,0.3); font-size:20px; }
-
-  /* ── QUOTE BANNER ── */
-  @keyframes gymFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-18px) rotate(-4deg)}}
-  @keyframes gymShadow{0%,100%{opacity:.35;transform:scaleX(1)}50%{opacity:.12;transform:scaleX(.65)}}
-  @keyframes quoteIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes quoteOut{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-10px)}}
-  @keyframes accentPulse{0%,100%{box-shadow:0 0 0 0 rgba(200,224,0,0)}50%{box-shadow:0 0 30px 10px rgba(200,224,0,0.12)}}
-
-  .gym-banner{
-    position:relative; overflow:hidden;
-    padding:28px 20px 20px;
-    background:linear-gradient(160deg,rgba(13,22,0,0.88) 0%,rgba(8,8,8,0.92) 50%,rgba(10,10,10,0.97) 100%), url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&q=60&auto=format') center/cover no-repeat;
-  }
-  .gym-banner-glow{
-    position:absolute; top:-60px; right:-40px;
-    width:280px; height:280px;
-    background:radial-gradient(circle,rgba(200,224,0,0.14) 0%,transparent 65%);
-    pointer-events:none; border-radius:50%;
-  }
-  .gym-anim-col{ display:flex; flex-direction:column; align-items:center; margin-bottom:4px; }
-  .gym-svg-float{ animation:gymFloat 3.5s ease-in-out infinite; }
-  .gym-ellipse{ animation:gymShadow 3.5s ease-in-out infinite; margin-top:-6px; }
-  .quote-text{
-    font-size:15px; font-weight:700; color:rgba(255,255,255,0.85);
-    text-align:center; letter-spacing:-.2px; line-height:1.4;
-    min-height:44px; display:flex; align-items:center; justify-content:center;
-    padding:0 12px; margin-top:14px;
-  }
-  .quote-brand{
-    font-size:10px; font-weight:800; color:#C8E000;
-    text-transform:uppercase; letter-spacing:2.5px;
-    text-align:center; margin-top:4px;
-  }
-
-  /* ── MAIN SELECTION CARDS ── */
-  .gate{ padding:0 16px 40px; }
-  .main-cards-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
-  .sel-card{
-    border-radius:22px; padding:22px 16px;
-    cursor:pointer; position:relative; overflow:hidden;
-    transition:transform .15s, box-shadow .2s;
-    -webkit-tap-highlight-color:transparent;
-    border:1.5px solid transparent;
-  }
-  .sel-card:active{ transform:scale(.96); }
-  .sel-card.trainer{
-    background:linear-gradient(145deg,#111E00,#0A0A0A);
-    border-color:rgba(200,224,0,0.2);
-  }
-  .sel-card.gym{
-    background:linear-gradient(145deg,#001220,#0A0A0A);
-    border-color:rgba(90,200,250,0.2);
-  }
-  .sel-card.active-trainer{ border-color:rgba(200,224,0,0.6); box-shadow:0 0 24px rgba(200,224,0,0.18); }
-  .sel-card.active-gym{ border-color:rgba(90,200,250,0.6); box-shadow:0 0 24px rgba(90,200,250,0.18); }
-  .sel-card-icon{ font-size:28px; margin-bottom:10px; }
-  .sel-card-title{ font-size:16px; font-weight:900; letter-spacing:-.3px; color:#FFF; }
-  .sel-card-sub{ font-size:11px; color:rgba(255,255,255,0.4); margin-top:4px; line-height:1.4; }
-  .sel-card-arrow{
-    position:absolute; bottom:14px; right:14px;
-    font-size:18px; color:rgba(255,255,255,0.2); transition:transform .2s;
-  }
-  .sel-card.active-trainer .sel-card-arrow,
-  .sel-card.active-gym    .sel-card-arrow{ transform:rotate(90deg); }
-  .sel-card-glow{
-    position:absolute; top:-30px; right:-30px;
-    width:120px; height:120px; border-radius:50%; pointer-events:none;
-  }
-  .sel-card.trainer .sel-card-glow{ background:radial-gradient(circle,rgba(200,224,0,0.12) 0%,transparent 70%); }
-  .sel-card.gym     .sel-card-glow{ background:radial-gradient(circle,rgba(90,200,250,0.12) 0%,transparent 70%); }
-
-  /* ── SUB OPTIONS ── */
-  .sub-options{
-    display:none; padding:14px; margin-bottom:12px;
-    background:#111; border-radius:18px;
-    border:1px solid rgba(255,255,255,0.06);
-    animation:quoteIn .25s ease both;
-  }
-  .sub-options.visible{ display:block; }
-  .sub-btn{
-    width:100%; height:52px; margin-bottom:10px;
-    border:none; border-radius:14px;
-    font-size:15px; font-weight:700; font-family:'Inter',sans-serif;
-    cursor:pointer; display:flex; align-items:center; gap:12px; padding:0 18px;
-    transition:opacity .15s;
-  }
-  .sub-btn:last-child{ margin-bottom:0; }
-  .sub-btn:active{ opacity:.8; }
-  .sub-btn.primary{ background:#C8E000; color:#1C1C1E; }
-  .sub-btn.secondary{ background:rgba(255,255,255,0.06); color:#FFF; border:1px solid rgba(255,255,255,0.1); }
-  .sub-btn.gym-primary{ background:linear-gradient(135deg,#0A4A7A,#0A2A50); color:#FFF; border:1px solid rgba(90,200,250,0.3); }
-
-  /* ── CODE ENTRY ── */
-  .code-section{
-    display:none; padding:20px;
-    background:#111; border-radius:18px; margin-bottom:12px;
-    border:1px solid rgba(255,255,255,0.06);
-    animation:quoteIn .25s ease both;
-  }
-  .code-section.visible{ display:block; }
-  .code-section-title{ font-size:15px; font-weight:700; color:#FFF; text-align:center; margin-bottom:16px; }
-
-  .back-btn{
-    display:flex; align-items:center; gap:6px;
-    background:none; border:none; color:rgba(255,255,255,0.4);
-    font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; padding:0 0 12px;
-  }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#E6E7E3;color:#1D1F1B;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation;border:0}
+main{max-width:460px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 20px) 24px calc(env(safe-area-inset-bottom,0px) + 14px)}
+.marca{font-size:20px;font-weight:800;letter-spacing:-.8px}
+.muestra{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:26px 0;min-height:270px}
+.t{border-radius:26px;padding:20px 22px;background:#FBFBF9;animation:sube .6s cubic-bezier(.16,1,.3,1) both}
+.t small{display:block;font-size:14px;font-weight:600;color:#565A52}
+.t b{display:block;font-size:19px;font-weight:800;letter-spacing:-.4px;margin-top:2px}
+.t1{background:#C8E000;padding:22px;margin-right:22px}.t1 small{color:rgba(29,31,27,.72)}.t1 b{font-size:30px;letter-spacing:-1.2px;line-height:1.05;margin-top:5px}
+.t1 small+b+small{margin-top:20px}
+.t2{margin-left:22px;animation-delay:.12s;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.t2 span:last-child{text-align:right}
+h1{font-size:clamp(33px,9.6vw,42px);font-weight:800;letter-spacing:-1.7px;line-height:1.04;text-wrap:balance}
+p{font-size:16px;line-height:1.45;color:#565A52;margin:12px 0 22px}
+.btn{width:100%;min-height:58px;border-radius:50px;background:#1D1F1B;color:#FFF;font-size:17px;font-weight:700;transition:transform .12s,opacity .15s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.5}
+.liso{width:100%;min-height:50px;background:none;color:#1D1F1B;font-size:16px;font-weight:600}
+.admin{align-self:center;min-height:44px;padding:0 14px;background:none;color:#62665E;font-size:13px}
+#codigo{width:100%;height:64px;margin:20px 0 12px;border:1.5px solid #C9CCC4;border-radius:18px;background:#FBFBF9;color:#1D1F1B;font:800 26px Inter,sans-serif;letter-spacing:3px;text-align:center;text-transform:uppercase}
+#codigo::placeholder{color:#A9ADA3}
+#error-codigo{min-height:22px;margin:0 0 12px;font-size:14px;color:#B3261E}
+:focus-visible{outline:2px solid #1D1F1B;outline-offset:2px}
+[hidden]{display:none!important}
+@keyframes sube{from{opacity:0;transform:translateY(22px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-
-<!-- ── SPLASH LOGIN ── -->
-<style>
-  @keyframes splashLogoIn{0%{opacity:0;transform:scale(.55)}60%{transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
-  @keyframes splashGlowPulse{0%,100%{opacity:.18;transform:scale(1)}50%{opacity:.38;transform:scale(1.18)}}
-  @keyframes splashTextIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes lsOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.95)}}
-  @keyframes lsIn{from{opacity:0}to{opacity:1}}
-  #login-splash .ls-glow  { animation:splashGlowPulse 2.4s 1s ease-in-out infinite; }
-  #login-splash .ls-logo  { opacity:0; animation:splashLogoIn .7s .15s cubic-bezier(.34,1.56,.64,1) both; }
-  #login-splash .ls-title { opacity:0; animation:splashTextIn .6s .5s cubic-bezier(.34,1.56,.64,1) both; }
-  #login-splash .ls-sub   { opacity:0; animation:splashTextIn .5s .68s ease both; }
-  #login-splash .ls-foot  { opacity:0; animation:splashTextIn .5s .82s ease both; }
-</style>
-<div id="login-splash" style="position:fixed;inset:0;z-index:99999;background:#080808;display:flex;flex-direction:column;align-items:center;animation:lsIn .2s ease both;">
-  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px;width:100%;position:relative;">
-    <div class="ls-glow" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:300px;height:300px;background:radial-gradient(circle,rgba(200,224,0,0.22) 0%,transparent 70%);pointer-events:none;border-radius:50%;"></div>
-    <div class="ls-logo" style="margin-bottom:32px;">
-      <svg width="100" height="100" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">
-        <rect width="96" height="96" rx="22" fill="#0F1500"/>
-        <rect width="96" height="96" rx="22" fill="#162100" opacity=".8"/>
-        <rect x="30" y="44" width="36" height="8" rx="4" fill="#C8E000"/>
-        <rect x="19" y="38" width="12" height="20" rx="4" fill="#C8E000"/>
-        <rect x="11" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>
-        <rect x="65" y="38" width="12" height="20" rx="4" fill="#C8E000"/>
-        <rect x="76" y="42" width="9" height="12" rx="3" fill="#C8E000" opacity=".55"/>
-        <rect x="43" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>
-        <rect x="51" y="44" width="2" height="8" rx="1" fill="#0F1500" opacity=".5"/>
-        <circle cx="77" cy="19" r="6" fill="#C8E000" opacity=".25"/>
-        <circle cx="77" cy="19" r="3" fill="#C8E000"/>
-      </svg>
-    </div>
-    <div class="ls-title" style="font-size:58px;font-weight:900;color:#FFF;letter-spacing:-3.5px;line-height:1;">Fit<span style="color:#C8E000;">App</span></div>
-    <div class="ls-sub" style="font-size:15px;font-weight:600;color:rgba(255,255,255,0.38);margin-top:14px;letter-spacing:.3px;">Esto cambiará tu vida</div>
+<main>
+  <div class="marca">FitApp</div>
+  <div class="muestra" id="muestra" aria-hidden="true">
+    <div class="t t1"><small>Hoy</small><b>Cuerpo completo</b><small>27 min, 5 ejercicios</small></div>
+    <div class="t t2"><span><small>Almuerzo</small><b>Encebollado casero</b></span><span><b>547</b><small>kcal</small></span></div>
   </div>
-  <div class="ls-foot" style="width:100%;text-align:center;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 80px);font-size:11px;color:rgba(255,255,255,0.18);letter-spacing:.8px;">App desarrollada por Santiago Guamán</div>
-</div>
-<script>
-  (function(){
-    setTimeout(function(){
-      var s = document.getElementById("login-splash");
-      if(!s) return;
-      s.style.animation = "lsOut .45s ease both";
-      setTimeout(function(){ s.remove(); }, 450);
-    }, 3200);
-  })();
-</script>
-
-<!-- ── BANNER GYM ANIMATION + QUOTES ── -->
-<div class="gym-banner">
-  <div class="gym-banner-glow"></div>
-  <div class="gym-anim-col">
-    <!-- Animación 3D Barbell isométrico -->
-    <div class="gym-svg-float">
-      <svg width="260" height="120" viewBox="0 0 260 120" xmlns="http://www.w3.org/2000/svg" fill="none">
-        <!-- Shadow/floor reflection -->
-        <ellipse cx="130" cy="112" rx="70" ry="7" fill="rgba(200,224,0,0.08)" class="gym-ellipse"/>
-        <!-- LEFT outer weight -->
-        <rect x="8" y="32" width="18" height="56" rx="6" fill="#1A1A1A" stroke="#C8E000" stroke-width="1.5"/>
-        <rect x="9" y="33" width="6" height="54" rx="3" fill="rgba(200,224,0,0.12)"/>
-        <!-- LEFT inner weight -->
-        <rect x="30" y="24" width="26" height="72" rx="7" fill="#222" stroke="#C8E000" stroke-width="2"/>
-        <rect x="32" y="26" width="8" height="68" rx="4" fill="rgba(200,224,0,0.15)"/>
-        <text x="43" y="66" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" font-weight="800" fill="#C8E000" opacity=".7">20</text>
-        <text x="43" y="76" text-anchor="middle" font-family="Inter,sans-serif" font-size="7" fill="rgba(200,224,0,.4)">kg</text>
-        <!-- BAR -->
-        <rect x="56" y="55" width="148" height="10" rx="5" fill="#2A2A2A" stroke="rgba(200,224,0,0.25)" stroke-width="1"/>
-        <!-- Grip tape center -->
-        <rect x="100" y="55" width="60" height="10" rx="5" fill="#1A1A1A"/>
-        <rect x="104" y="57" width="4" height="6" rx="2" fill="rgba(200,224,0,0.2)"/>
-        <rect x="114" y="57" width="4" height="6" rx="2" fill="rgba(200,224,0,0.2)"/>
-        <rect x="124" y="57" width="4" height="6" rx="2" fill="rgba(200,224,0,0.2)"/>
-        <rect x="134" y="57" width="4" height="6" rx="2" fill="rgba(200,224,0,0.2)"/>
-        <rect x="144" y="57" width="4" height="6" rx="2" fill="rgba(200,224,0,0.2)"/>
-        <!-- RIGHT inner weight -->
-        <rect x="204" y="24" width="26" height="72" rx="7" fill="#222" stroke="#C8E000" stroke-width="2"/>
-        <rect x="206" y="26" width="8" height="68" rx="4" fill="rgba(200,224,0,0.15)"/>
-        <text x="217" y="66" text-anchor="middle" font-family="Inter,sans-serif" font-size="9" font-weight="800" fill="#C8E000" opacity=".7">20</text>
-        <text x="217" y="76" text-anchor="middle" font-family="Inter,sans-serif" font-size="7" fill="rgba(200,224,0,.4)">kg</text>
-        <!-- RIGHT outer weight -->
-        <rect x="234" y="32" width="18" height="56" rx="6" fill="#1A1A1A" stroke="#C8E000" stroke-width="1.5"/>
-        <rect x="244" y="33" width="6" height="54" rx="3" fill="rgba(200,224,0,0.12)"/>
-        <!-- Glow top highlight -->
-        <rect x="56" y="55" width="148" height="3" rx="1.5" fill="rgba(255,255,255,0.05)"/>
-        <!-- Accent dot -->
-        <circle cx="130" cy="10" r="5" fill="#C8E000" opacity=".6"/>
-        <circle cx="130" cy="10" r="2.5" fill="#C8E000"/>
-      </svg>
-    </div>
-    <ellipse class="gym-ellipse" cx="130" cy="8" rx="55" ry="5" fill="rgba(200,224,0,0.08)" style="display:block;margin:0 auto;"/>
-  </div>
-
-  <div style="font-size:21px;font-weight:900;color:#FFF;text-align:center;letter-spacing:-0.5px;line-height:1.25;padding:0 20px;margin-top:10px;">Tu coach. Tu plan.<br>Tu progreso.<br><span style="color:#C8E000;">Todo en un lugar.</span></div>
-  <div id="quote-text" class="quote-text" style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.45);margin-top:10px;">"El cuerpo logra lo que la mente cree"</div>
-  <div id="quote-brand" class="quote-brand">FitApp</div>
-</div>
-
-<!-- ── CONTINUAR SESIÓN ── -->
-<div class="continuar-btn" id="continuar-sesion">
-  <div class="cb-icon">⚡</div>
-  <div class="cb-text">
-    <div class="cb-name" id="continuar-nombre">Continuar sesión</div>
-    <div class="cb-sub">Toca para retomar tu entrenamiento</div>
-  </div>
-  <div class="cb-arrow">›</div>
-</div>
-
-<!-- ── SELECCIÓN PRINCIPAL ── -->
-<div class="gate">
-  <div class="main-cards-row">
-    <!-- ENTRENADOR -->
-    <div class="sel-card trainer" id="card-entrenador" hidden style="display:none">
-      <div class="sel-card-glow"></div>
-      <div class="sel-card-icon">🏋️</div>
-      <div class="sel-card-title">ENTRE&shy;NADOR</div>
-      <div class="sel-card-sub">Coach o alumno con entrenador personal</div>
-      <div class="sel-card-arrow">›</div>
-    </div>
-    <!-- GYM -->
-    <div class="sel-card gym" id="card-gym" hidden style="display:none">
-      <div class="sel-card-glow"></div>
-      <div class="sel-card-icon">🏢</div>
-      <div class="sel-card-title">GYM</div>
-      <div class="sel-card-sub">Dueño de gimnasio o miembro del gym</div>
-      <div class="sel-card-arrow">›</div>
-    </div>
-  </div>
-
-  <!-- Sub-opciones ENTRENADOR -->
-  <div id="sub-entrenador" class="sub-options visible">
-    <button class="sub-btn primary" id="btn-alumno-de-entrenador">Soy alumno</button>
-    <button class="sub-btn secondary" id="btn-quiero-empezar">Haz tu diagnóstico gratis</button>
-    <button class="sub-btn secondary" id="btn-soy-coach">Soy coach</button>
-  </div>
-
-
-  <!-- Sección código de 4 dígitos (compartida) -->
-  <div id="sub-codigo" class="code-section">
-    <button class="back-btn" id="btn-back-code">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-      Volver
-    </button>
-    <label class="code-section-title" for="codigo" style="display:block">Escribe tu código de acceso</label>
-    <input id="codigo" class="digit-box" style="width:100%;font-size:24px;letter-spacing:3px;margin-bottom:14px;text-transform:uppercase;" type="text" maxlength="9" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" spellcheck="false">
-    <p class="error-msg" id="error-codigo" role="alert"></p>
-    <button class="pill-btn accent" id="btn-entrar-alumno">Entrar →</button>
-  </div>
-</div>
-
-<script src="js/config.js?v=20261229h"></script>
-<script src="js/db.js?v=20261229h"></script>
+  <section id="inicio">
+    <h1>Tu rutina y tu comida, hechas para ti.</h1>
+    <p>Gratis. En 2 minutos.</p>
+    <button class="btn" id="btn-quiero-empezar">Crear mi plan</button>
+    <button class="liso" id="btn-alumno-de-entrenador">Ya tengo un código</button>
+  </section>
+  <section id="entrar" hidden>
+    <h1>Tu código</h1>
+    <label for="codigo" style="position:absolute;opacity:0">Código de acceso</label>
+    <input id="codigo" type="text" maxlength="9" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+    <p id="error-codigo" role="alert"></p>
+    <button class="btn" id="btn-entrar-alumno">Entrar</button>
+    <button class="liso" id="btn-back-code">Volver</button>
+  </section>
+  <button class="admin" id="btn-soy-coach">Administrador</button>
+</main>
+<script src="js/config.js?v=20261229k"></script>
+<script src="js/db.js?v=20261229k"></script>
 <script>
 (function(){
   "use strict";
-
-  // ── AUTO-LOGIN: si ya hay sesión activa, ir directo al alumno ──
-  try {
-    var _sid = JSON.parse(localStorage.getItem("fitapp_alumno_actual"));
-    if(_sid){ location.replace("alumno/index.html"); }
-  } catch(e){}
-
-  // ── QUOTES CAROUSEL ──────────────────────────────────────
-  var QUOTES = [
-    { text:"El cuerpo logra lo que la mente cree.", brand:"FitApp" },
-    { text:"La disciplina es elegir entre lo que quieres ahora y lo que quieres más.", brand:"FitApp" },
-    { text:"Sin dolor no hay gloria. Sin esfuerzo no hay resultados.", brand:"FitApp" },
-    { text:"Un buen entrenamiento es cuando duele ayer, duele hoy y aún así vuelves mañana.", brand:"FitApp" },
-    { text:"No entrenas para verte bien en el gym. Entrenas para ser mejor fuera de él.", brand:"FitApp" },
-    { text:"Cada kilo que levantas hoy es un argumento a tu favor mañana.", brand:"FitApp" },
-    { text:"La constancia vence al talento que no trabaja.", brand:"FitApp" },
-    { text:"Tu mayor competencia está en el espejo.", brand:"FitApp" },
-    { text:"El cuerpo que quieres está al otro lado de la excusa.", brand:"FitApp" }
-  ];
-  var qIdx = 0;
-  function nextQuote(){
-    var qt = document.getElementById("quote-text");
-    var qb = document.getElementById("quote-brand");
-    if(!qt || !qb) return;
-    qt.style.animation = "quoteOut .3s ease both";
-    setTimeout(function(){
-      qIdx = (qIdx + 1) % QUOTES.length;
-      qt.textContent = QUOTES[qIdx].text;
-      qb.textContent = QUOTES[qIdx].brand;
-      qt.style.animation = "quoteIn .35s ease both";
-    }, 300);
-  }
-  setInterval(nextQuote, 4000);
-
-  // ── ACCESO ───────────────────────────────────────────────
-  var subE = document.getElementById("sub-entrenador"), subCod = document.getElementById("sub-codigo");
-  var campo = document.getElementById("codigo"), err = document.getElementById("error-codigo"), btn = document.getElementById("btn-entrar-alumno");
-  function ver(codigo){ subE.classList.toggle("visible", !codigo); subCod.classList.toggle("visible", codigo); if(codigo) campo.focus(); }
-
-  document.getElementById("btn-soy-coach").addEventListener("click", function(){ location.href = "coach/index.html"; });
-  document.getElementById("btn-quiero-empezar").addEventListener("click", function(){ location.href = "intake.html"; });
-  document.getElementById("btn-alumno-de-entrenador").addEventListener("click", function(){ ver(true); });
-  document.getElementById("btn-back-code").addEventListener("click", function(){ ver(false); });
+  function el(id){ return document.getElementById(id); }
+  var campo = el("codigo"), err = el("error-codigo"), btn = el("btn-entrar-alumno");
+  function ver(codigo){ el("inicio").hidden = el("muestra").hidden = el("btn-soy-coach").hidden = codigo; el("entrar").hidden = !codigo; el("entrar").style.margin = "auto 0"; if(codigo) campo.focus(); }
+  el("btn-quiero-empezar").onclick = function(){ location.href = "intake.html"; };
+  el("btn-alumno-de-entrenador").onclick = function(){ ver(true); };
+  el("btn-back-code").onclick = function(){ ver(false); };
+  el("btn-soy-coach").onclick = function(){ location.href = "coach/index.html"; };
 
   function limpio(){ return campo.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8); }
-  campo.addEventListener("input", function(){
-    var c = limpio(); campo.value = c.length > 4 ? c.slice(0,4) + "-" + c.slice(4) : c;
-    err.style.display = "none";
-  });
-  function error(m){ err.textContent = m; err.style.display = "block"; }
+  campo.oninput = function(){ var c = limpio(); campo.value = c.length > 4 ? c.slice(0,4) + "-" + c.slice(4) : c; err.textContent = ""; };
+  campo.onkeydown = function(e){ if(e.key === "Enter") entrar(); };
+  btn.onclick = entrar;
   function entrar(){
-    if(limpio().length < 8){ error("El código tiene 8 letras y números."); campo.focus(); return; }
+    if(limpio().length < 8){ err.textContent = "Son 8 letras y números."; campo.focus(); return; }
     btn.disabled = true; btn.textContent = "Entrando...";
     window.db.entrarConCodigo(limpio()).then(function(id){
       if(id){ location.href = "alumno/index.html"; return; }
-      error("Código incorrecto o pausado. Escríbele a tu coach.");
+      err.textContent = "Ese código no existe. Revísalo.";
     }).catch(function(e){
-      error(e.codigo === "red" ? "Sin conexión. Intenta otra vez." : "La app no está disponible en este momento. Escríbele a tu coach.");
-    }).then(function(){ btn.disabled = false; btn.textContent = "Entrar →"; });
+      err.textContent = e.codigo === "red" ? "Sin conexión. Intenta otra vez." : "No se pudo entrar. Intenta en unos minutos.";
+    }).then(function(){ btn.disabled = false; btn.textContent = "Entrar"; });
   }
-  btn.addEventListener("click", entrar);
-  campo.addEventListener("keydown", function(e){ if(e.key === "Enter") entrar(); });
+  // Recién puesta en la pantalla de inicio: en iPhone empieza sin sesión y necesita el código
+  if(navigator.standalone && !localStorage.getItem("fitapp_auth")) ver(true);
 })();
-</script>
-<script>
-if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js")
-    .catch(function(e){ console.warn("[SW] registration failed:", e); });
-}
+if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(function(e){ console.warn("[SW]", e); });
 </script>
 </body>
 </html>

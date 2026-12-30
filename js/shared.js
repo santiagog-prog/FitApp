@@ -1,3 +1,11 @@
+(function(){
+  var D = {
+    plato:"<path d='M4 3v7a3 3 0 006 0V3M7 3v18M17 3c-2 1.5-3 4-3 7 0 2 1 3 3 3v8'/>", caminar:"<circle cx='13' cy='4' r='1.6'/><path d='M9 21l2.5-6L9 12l1-5 4 2 3 2M14 21l-1-5-2-2M10 7l-3 3'/>",
+    pesa:"<path d='M6 5v14M18 5v14M6 12h12M3 8v8M21 8v8'/>", luna:"<path d='M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z'/>", sol:"<circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5'/>",
+    manzana:"<path d='M12 8c-2-2-7-1.5-7 4 0 4 3 9 5 9 1 0 1.300-.5 2-.5s1 .5 2 .5c2 0 5-5 5-9 0-5.500-5-6-7-4zM12 8c0-2 1-4 3-5'/>", chat:"<path d='M21 11.500a8.500 8.500 0 01-12.500 7.500L3 21l2-5.500A8.500 8.500 0 1121 11.500z'/><path d='M9.800 9.300a2.300 2.300 0 114 1.600c-.9.8-1.700 1.200-1.700 2.300M12.100 15.900v.1'/>", campana:"<path d='M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.700 21a2 2 0 01-3.400 0'/>"
+  };
+  window.icono = function(n, t){ return "<svg width='" + (t||22) + "' height='" + (t||22) + "' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" + (D[n]||D.pesa) + "</svg>"; };
+})();
 // ════════════════════════════════════════════════════════════
 // shared.js — utilidades comunes: modal vídeo, toast, confetti.
 // ════════════════════════════════════════════════════════════
@@ -57,7 +65,7 @@
       return true;
     } catch(e){
       if(e.name === "QuotaExceededError"){
-        window.mostrarToast("⚠️ Espacio lleno. Elimina fotos o videos antiguos en Más → Fotos.");
+        window.mostrarToast("Espacio lleno. Elimina fotos o videos antiguos en Más → Fotos.");
       }
       return false;
     }
@@ -66,10 +74,10 @@
   // ── TOASTS HUMANIZADOS ──────────────────────────────────
   window.toastConfirmacionCoach = function(accion){
     var mensajes = {
-      foto_progreso:  "Tu coach verá esta foto en tu próxima revisión",
+      foto_progreso:  "Foto guardada",
       video_tecnica:  "Tu coach revisará el video pronto",
-      sesion_completa:"¡Bien hecho! Tu coach puede ver que completaste esto 💪",
-      habito:         "Sigue así — la constancia es lo que más valora tu coach 🔥"
+      sesion_completa:"Bien hecho. Entreno guardado",
+      habito:         "Hábito marcado"
     };
     window.mostrarToast(mensajes[accion] || "✓ Guardado");
   };
@@ -86,19 +94,19 @@
     var container = document.getElementById("app-alumno") || document.body;
     var overlay = document.createElement("div");
     overlay.id = "bienvenida-overlay";
-    overlay.style.cssText = "position:fixed;inset:0;background:#0A0A0A;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;text-align:center;overflow-y:auto;";
+    overlay.style.cssText = "position:fixed;inset:0;background:#E6E7E3;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;text-align:center;overflow-y:auto;";
     overlay.innerHTML =
       '<div style="max-width:340px;width:100%;">' +
-        '<div style="font-size:13px;font-weight:700;color:#C8E000;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:20px;">Bienvenido</div>' +
-        '<div style="font-size:32px;font-weight:900;color:#FFF;margin-bottom:8px;letter-spacing:-1px;">Hola, ' + alumno.nombre + ' 👋</div>' +
-        '<div style="font-size:15px;color:rgba(255,255,255,0.5);line-height:1.6;margin-bottom:32px;">' + coachNombre + ' preparó esto especialmente para ti.</div>' +
-        '<div style="background:#141414;border-radius:16px;padding:18px 20px;margin-bottom:12px;text-align:left;">' +
-          '<div style="font-size:11px;color:rgba(255,255,255,.35);font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Tu programa</div>' +
-          '<div style="font-size:16px;font-weight:700;color:#FFF;">' + (rutina ? rutina.nombre : "Por asignar") + '</div>' +
+        '<div style="font-size:13px;font-weight:700;color:#4C6600;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:20px;">Bienvenido</div>' +
+        '<div style="font-size:32px;font-weight:900;color:#1D1F1B;margin-bottom:8px;letter-spacing:-1px;">Hola, ' + alumno.nombre + '</div>' +
+        '<div style="font-size:15px;color:#565A52;line-height:1.6;margin-bottom:32px;">' + coachNombre + ' preparó esto especialmente para ti.</div>' +
+        '<div style="background:#FBFBF9;border-radius:16px;padding:18px 20px;margin-bottom:12px;text-align:left;">' +
+          '<div style="font-size:11px;color:#62665E;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Tu programa</div>' +
+          '<div style="font-size:16px;font-weight:700;color:#1D1F1B;">' + (rutina ? rutina.nombre : "Por asignar") + '</div>' +
         '</div>' +
-        '<div style="background:#141414;border-radius:16px;padding:18px 20px;margin-bottom:32px;text-align:left;">' +
-          '<div style="font-size:11px;color:rgba(255,255,255,.35);font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Tu plan de alimentación</div>' +
-          '<div style="font-size:16px;font-weight:700;color:#FFF;">' + (plan ? plan.nombre : "Por asignar") + '</div>' +
+        '<div style="background:#FBFBF9;border-radius:16px;padding:18px 20px;margin-bottom:32px;text-align:left;">' +
+          '<div style="font-size:11px;color:#62665E;font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Tu plan de alimentación</div>' +
+          '<div style="font-size:16px;font-weight:700;color:#1D1F1B;">' + (plan ? plan.nombre : "Por asignar") + '</div>' +
         '</div>' +
         '<button id="btn-empezar-bienvenida" style="width:100%;height:56px;background:#C8E000;color:#1C1C1E;border:none;border-radius:50px;font-size:17px;font-weight:800;font-family:inherit;cursor:pointer;letter-spacing:-0.3px;">Empezar →</button>' +
       '</div>';

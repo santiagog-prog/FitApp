@@ -10,7 +10,7 @@
   // Auto-genera nombre descriptivo de una opción a partir de sus 2 ingredientes principales
   function _nombreOpcion(op){
     var als = op.alimentos || [];
-    if(!als.length) return op.nombre;
+    if(!als.length || (op.nombre && !/^Opci[oó]n/i.test(op.nombre))) return op.nombre;
     return als.slice(0,2).map(function(a){ return a.nombre.split(' ')[0]; }).join(' + ');
   }
 
@@ -76,12 +76,12 @@
     var macTotal = prot + carb + grasa;
     var uid = 'an' + (++_anilloUid);
     var svgBase = '<svg width="130" height="130" viewBox="0 0 130 130">' +
-      '<circle cx="'+CX+'" cy="'+CY+'" r="'+R+'" fill="none" stroke="rgba(0,0,0,0.07)" stroke-width="'+SW+'"/>';
+      '<circle cx="'+CX+'" cy="'+CY+'" r="'+R+'" fill="none" stroke="rgba(29,31,27,0.08)" stroke-width="'+SW+'"/>';
 
     if(macTotal <= 0 || pct === 0){
       svgBase +=
-        '<text x="'+CX+'" y="'+(CY-4)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#8E8E93" font-family="Inter,sans-serif">0</text>' +
-        '<text x="'+CX+'" y="'+(CY+14)+'" text-anchor="middle" font-size="10" fill="#8E8E93" font-family="Inter,sans-serif">kcal</text>';
+        '<text x="'+CX+'" y="'+(CY-4)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#62665E" font-family="Inter,sans-serif">0</text>' +
+        '<text x="'+CX+'" y="'+(CY+14)+'" text-anchor="middle" font-size="10" fill="#62665E" font-family="Inter,sans-serif">kcal</text>';
       return svgBase + '</svg>';
     }
 
@@ -98,9 +98,9 @@
       '<circle id="'+uid+'P" cx="'+CX+'" cy="'+CY+'" r="'+R+'" fill="none" stroke="'+cP+'" stroke-width="'+SW+'" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+circ.toFixed(1)+'" data-to="'+offP.toFixed(1)+'" transform="rotate('+rotP+' '+CX+' '+CY+')" stroke-linecap="butt" style="transition:stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1);"/>' +
       '<circle id="'+uid+'C" cx="'+CX+'" cy="'+CY+'" r="'+R+'" fill="none" stroke="'+cC+'" stroke-width="'+SW+'" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+circ.toFixed(1)+'" data-to="'+offC.toFixed(1)+'" transform="rotate('+rotC+' '+CX+' '+CY+')" stroke-linecap="butt" style="transition:stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1) 0.1s;"/>' +
       '<circle id="'+uid+'G" cx="'+CX+'" cy="'+CY+'" r="'+R+'" fill="none" stroke="'+cG+'" stroke-width="'+SW+'" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+circ.toFixed(1)+'" data-to="'+offG.toFixed(1)+'" transform="rotate('+rotG+' '+CX+' '+CY+')" stroke-linecap="butt" style="transition:stroke-dashoffset 0.6s cubic-bezier(0.4,0,0.2,1) 0.2s;"/>' +
-      '<text x="'+CX+'" y="'+(CY-4)+'" text-anchor="middle" font-size="19" font-weight="800" fill="#1C1C1E" font-family="Inter,sans-serif">' + Math.round(kcalConsum) + '</text>' +
-      '<text x="'+CX+'" y="'+(CY+12)+'" text-anchor="middle" font-size="9" fill="#8E8E93" font-family="Inter,sans-serif">kcal</text>' +
-      '<text x="'+CX+'" y="'+(CY+24)+'" text-anchor="middle" font-size="8" fill="#8E8E93" font-family="Inter,sans-serif">' + Math.round(pct) + '% objetivo</text>';
+      '<text x="'+CX+'" y="'+(CY-4)+'" text-anchor="middle" font-size="19" font-weight="800" fill="#1D1F1B" font-family="Inter,sans-serif">' + Math.round(kcalConsum) + '</text>' +
+      '<text x="'+CX+'" y="'+(CY+12)+'" text-anchor="middle" font-size="9" fill="#62665E" font-family="Inter,sans-serif">kcal</text>' +
+      '<text x="'+CX+'" y="'+(CY+24)+'" text-anchor="middle" font-size="8" fill="#62665E" font-family="Inter,sans-serif">' + Math.round(pct) + '% objetivo</text>';
 
     return svgBase + '</svg>';
   }
@@ -153,7 +153,7 @@
       var t = calcularTotalesDia(null, estado);
       return '<div class="nutri-resumen-card" style="display:block;"><div class="nutri-kcal-big">' + Math.round(t.kcal) + '</div>' +
         '<div class="nutri-kcal-obj">kcal registradas</div>' +
-        '<div style="font-size:14px;line-height:1.5;color:var(--text-secondary);margin-top:10px;">Tu coach todavía no te asigna un plan. Mientras tanto, anota aquí lo que comes y el agua.</div></div>';
+        '<div style="font-size:14px;line-height:1.5;color:var(--text-secondary);margin-top:10px;">Anota aquí lo que comes y el agua.</div></div>';
     }
     var obj = plan.calorias_objetivo || 2000;
     var mac = plan.macros || { proteina:150, carbohidratos:200, grasas:65 };
@@ -186,14 +186,14 @@
   // ── COMIDA BLOQUE ───────────────────────────────────────
   function comidaHTML(comida, ci, opcionElegida, estado, alumnoId, hoyKey){
     var elegida = opcionElegida;
-    var COMIDA_ICONS = { "Desayuno":"☀️", "Comida":"🥗", "Cena":"🌙", "Post-entreno":"⚡", "Merienda":"🍎" };
-    var icono = COMIDA_ICONS[comida.nombre] || "🍽️";
+    var COMIDA_ICONS = { "Desayuno":"sol", "Media mañana":"manzana", "Media tarde":"manzana", "Snack":"manzana", "Cena":"luna", "Post-entreno":"pesa" };
+    var icono = COMIDA_ICONS[comida.nombre] || "plato";
     var isOpen = !!_openMeals[ci];
     var selectedName = elegida ? _nombreOpcion(elegida) : null;
 
     var html = '<div class="nutri-comida-blk" data-ci="' + ci + '">' +
       '<div class="ncb-head ncb-toggle" data-ci="' + ci + '" style="cursor:pointer;">' +
-        '<div class="ncb-icon">' + icono + '</div>' +
+        '<div class="ncb-icon">' + window.icono(icono) + '</div>' +
         '<div class="ncb-info">' +
           '<div class="ncb-nombre">' + comida.nombre +
             (comida.hora ? ' <span style="font-size:11px;color:var(--text-muted);font-weight:400;">· ' + comida.hora + '</span>' : '') +
@@ -229,7 +229,7 @@
       }
 
       if(window.db.escanerActivo) html += '<button class="food-scan-btn ncb-scan" data-ci="' + ci + '" style="width:calc(100% - 28px);margin:0 14px 12px;">' +
-        '<span style="font-size:18px;">📸</span>' +
+        '<span style="font-size:18px;"></span>' +
         '<span>Identificar con cámara</span>' +
         '<span style="font-size:11px;background:rgba(200,224,0,0.15);color:var(--accent-text);border-radius:99px;padding:3px 8px;font-weight:700;">IA</span>' +
       '</button>';
@@ -283,7 +283,7 @@
           '</button>' +
           '<div class="ali-body">' +
             '<div class="ali-nombre">' + a.cantidad + ' ' + a.nombre + '</div>' +
-            (reemplazo ? '<div class="ali-reemplazo">🔄 ' + reemplazo.nombre + '</div>' : '') +
+            (reemplazo ? '<div class="ali-reemplazo">' + reemplazo.nombre + '</div>' : '') +
           '</div>' +
           '<div class="ali-kcal">' + a.calorias + '</div>' +
           '<button class="ali-swap-btn" onclick="window._abrirReemplazo(' + ci + ',' + ai + ')" aria-label="Comí otra cosa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg></button>' +
@@ -321,7 +321,7 @@
     modal.className = "modal-celebracion";
     modal.innerHTML =
       '<div class="mc-card" style="text-align:left;">' +
-        '<h2 style="text-align:center;margin-bottom:16px;">🔄 ¿Qué comiste en su lugar?</h2>' +
+        '<h2 style="text-align:center;margin-bottom:16px;">¿Qué comiste en su lugar?</h2>' +
         '<label style="font-size:12px;color:var(--text-muted);">Alimento</label>' +
         '<input id="remp-nombre" value="' + actual.nombre + '" style="width:100%;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:0 12px;color:var(--text);font-size:15px;font-family:inherit;margin:6px 0 12px;">' +
         '<label style="font-size:12px;color:var(--text-muted);">Motivo (opcional)</label>' +
@@ -406,7 +406,7 @@
 
     // ── Lo que comió fuera del plan ──
     if(_estado.extras.length){
-      html += '<div class="nutri-comida-blk"><div class="ncb-head"><div class="ncb-icon">🍽️</div><div class="ncb-info"><div class="ncb-nombre">Otras comidas</div></div></div><div class="alimentos-lista">';
+      html += '<div class="nutri-comida-blk"><div class="ncb-head"><div class="ncb-icon">' + window.icono('plato') + '</div><div class="ncb-info"><div class="ncb-nombre">Otras comidas</div></div></div><div class="alimentos-lista">';
       _estado.extras.forEach(function(ex, exi){
         html += '<div class="ali-row">' +
           (ex.foto ? '<img src="' + ex.foto + '" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0;">' : '<div class="ali-check done"></div>') +
@@ -421,7 +421,7 @@
     // ── Suplementos ──
     if(_plan && _plan.suplementos && _plan.suplementos.length){
       html += '<div style="padding:0 16px 4px;">';
-      html += '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:10px;">Suplementos 💊</div>';
+      html += '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:10px;">Suplementos</div>';
       html += '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;">';
       _plan.suplementos.forEach(function(sup){
         var tomado = _estado.suplementos[sup.id] === true;
@@ -443,15 +443,15 @@
     }
 
     // ── Hidratación ──
-    html += '<div style="padding:0 16px 4px;"><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:10px;">Hidratación 💧</div>';
+    html += '<div style="padding:0 16px 4px;"><div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:10px;">Hidratación</div>';
     html += '<div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 0;">';
     for(var wi=0; wi<8; wi++){
       var wFull = wi < _estado.agua;
       html += '<button onclick="window._toggleAgua(' + wi + ')" style="background:none;border:none;cursor:pointer;padding:2px;transition:transform .15s;" aria-label="Vaso ' + (wi+1) + '" aria-pressed="' + wFull + '">' +
         '<svg width="32" height="46" viewBox="0 0 32 46" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-          '<path d="M6 3 L3 43 H29 L26 3 Z" stroke="' + (wFull?"rgba(0,160,220,0.7)":"rgba(0,0,0,0.18)") + '" stroke-width="1.5" fill="none" stroke-linejoin="round"/>' +
+          '<path d="M6 3 L3 43 H29 L26 3 Z" stroke="' + (wFull?"rgba(0,160,220,0.7)":"rgba(29,31,27,0.2)") + '" stroke-width="1.5" fill="none" stroke-linejoin="round"/>' +
           (wFull ? '<path d="M7.5 22 L4.5 43 H27.5 L24.5 22 Z" fill="rgba(0,160,220,0.25)"/><path d="M7.3 20.5 L24.7 20.5 C24.7 20.5 25 22 16 22 C7 22 7.3 20.5 7.3 20.5Z" fill="rgba(0,160,220,0.4)"/>' : '') +
-          '<line x1="9" y1="8" x2="7.5" y2="38" stroke="' + (wFull?"rgba(255,255,255,0.25)":"rgba(0,0,0,0.08)") + '" stroke-width="1.5" stroke-linecap="round"/>' +
+          '<line x1="9" y1="8" x2="7.5" y2="38" stroke="' + (wFull?"rgba(255,255,255,0.25)":"rgba(29,31,27,0.08)") + '" stroke-width="1.5" stroke-linecap="round"/>' +
         '</svg>' +
       '</button>';
     }
@@ -548,14 +548,14 @@
           window.db.saveNutricion(_alumno.id, _diasFecha[_diaSelIdx], _estado);
           _ocultarOverlayEscaneo();
           window.mostrarToast(matchIdx >= 0
-            ? "✅ Identificado como " + comida.opciones[matchIdx].nombre + " · " + (result.calorias||0) + " kcal"
-            : "✅ Comida analizada · " + (result.calorias||0) + " kcal");
+            ? "Identificado como " + comida.opciones[matchIdx].nombre + " · " + (result.calorias||0) + " kcal"
+            : "Comida analizada · " + (result.calorias||0) + " kcal");
           window.init_nutricion();
         })
         .catch(function(err){
           console.error("Food Vision AI error:", err);
           _ocultarOverlayEscaneo();
-          window.mostrarToast("❌ " + (err.message || "Error al analizar la foto"));
+          window.mostrarToast("" + (err.message || "Error al analizar la foto"));
         });
     };
     reader.readAsDataURL(file);
@@ -600,7 +600,6 @@
         (previewSrc ? '<img src="' + previewSrc + '" style="width:100%;height:100%;object-fit:cover;opacity:.8;">' : '') +
         '<div style="position:absolute;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#C8E000,transparent);box-shadow:0 0 12px #C8E000;animation:scanLine 1.6s ease-in-out infinite;"></div>' +
       '</div>' +
-      '<div style="font-size:30px;animation:scanPulse 1.2s ease-in-out infinite;">🤖</div>' +
       '<div style="font-size:14px;font-weight:700;color:#FFF;">Identificando tu comida...</div>' +
       '<div style="font-size:12px;color:rgba(255,255,255,0.4);">Esto toma unos segundos</div>';
     document.body.appendChild(overlay);

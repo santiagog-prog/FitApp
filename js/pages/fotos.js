@@ -32,12 +32,12 @@
     if(!yaSubioEstaSemana){
       html +=
         "<div class='foto-upload-card'>" +
-          "<p>📸 Toca para tomar tu foto de progreso de esta semana</p>" +
+          "<p>Tu foto de esta semana</p>" +
           "<input type='file' accept='image/*' capture='environment' id='foto-input' style='display:none;'>" +
-          "<button class='pill-btn' id='foto-trigger'>Tomar / subir foto</button>" +
+          "<button class='pill-btn' id='foto-trigger'>Agregar foto</button>" +
         "</div>";
     } else {
-      html += "<div class='foto-upload-card done'><p>✅ Ya registraste tu foto de esta semana. ¡Vuelve la próxima!</p></div>";
+      html += "<div class='foto-upload-card done'><p>Ya tienes la foto de esta semana.</p></div>";
     }
 
     html += "<h3 style='margin:18px 0 10px;'>Tu galería (" + fotos.length + ")</h3>";
@@ -75,12 +75,12 @@
           semana: semanaActual,
           tipo: "progreso"
         }).then(function(){
-          window.mostrarToast && window.mostrarToast("📸 Foto guardada");
+          window.mostrarToast && window.mostrarToast("Foto guardada");
           window.init_fotos();
         }).catch(function(err){
           console.error("[fotos] upload error:", err);
           window.mostrarToast && window.mostrarToast("Error al subir la foto");
-          trigger.textContent = "Tomar / subir foto";
+          trigger.textContent = "Agregar foto";
           trigger.disabled = false;
         });
       });

@@ -31,7 +31,6 @@
       "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;'>" +
         "<div><div style='font-size:26px;font-weight:800;color:var(--accent-text);'>" + hechoHoy + "/" + totalHoy + "</div>" +
         "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>completados hoy</div></div>" +
-        "<div style='font-size:36px;'>" + (pct===100?"🔥":(pct>=50?"💪":"⚡")) + "</div>" +
       "</div>" +
       "<div style='background:var(--surface3);border-radius:99px;height:6px;overflow:hidden;'>" +
         "<div style='width:" + pct + "%;height:100%;background:#C8E000;border-radius:99px;transition:width .4s;'></div>" +
@@ -46,7 +45,7 @@
     // Vista "Hoy"
     html += "<div id='habitos-vista-hoy'>";
     if(habitos.length === 0){
-      html += "<div style='text-align:center;padding:50px 20px;color:var(--text-muted);font-size:14px;'>Tu coach aún no ha asignado hábitos.<br><br>Puedes crear los tuyos abajo.</div>";
+      html += "<div style='text-align:center;padding:50px 20px;color:var(--text-muted);font-size:14px;'>Crea tu primer hábito aquí abajo.</div>";
     } else {
       html += "<div id='habitos-timeline' style='padding:0 20px;'></div>";
     }
@@ -98,7 +97,7 @@
         '<div style="flex:1;background:var(--surface);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;border:1px solid ' + (done?"rgba(90,128,0,0.25)":"var(--border)") + ';box-shadow:var(--shadow-card);">' +
           '<div style="flex:1;">' +
             '<div style="font-size:15px;font-weight:600;' + (done?"color:var(--text-muted);text-decoration:line-through;":"color:var(--text);") + '">' + h.nombre + '</div>' +
-            (racha > 1 ? '<div style="font-size:11px;color:var(--accent-text);margin-top:3px;">🔥 Racha: ' + racha + ' días</div>' : '') +
+            (racha > 1 ? '<div style="font-size:11px;color:var(--accent-text);margin-top:3px;">Racha: ' + racha + ' días</div>' : '') +
           '</div>' +
           '<div class="habito-check-btn" role="checkbox" aria-checked="' + done + '" aria-label="' + h.nombre + '" data-hid="' + h.id + '" style="width:44px;height:44px;border-radius:50%;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;' + (done?"background:#C8E000;":"border:2px solid var(--surface3);") + '">' +
             (done ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>' : '') +

@@ -29,13 +29,12 @@
         "<div class='perfil-avatar' id='perfil-avatar-wrap' style='cursor:pointer;position:relative;overflow:hidden;'>" +
         "<span id='perfil-avatar-initials'>" + initials + "</span>" +
         "<img id='perfil-avatar-img' src='' style='display:none;position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;border-radius:50%;'>" +
-        "<div style='position:absolute;bottom:0;right:0;width:22px;height:22px;background:#C8E000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;'>✏️</div>" +
       "</div>" +
       "<input type='file' id='perfil-foto-input' accept='image/*' style='display:none;'>" +
         "<div class='perfil-nombre'>" + alumno.nombre + " " + (alumno.apellido||"") + "</div>" +
         "<div class='perfil-codigo'>Código: " + alumno.codigo + "</div>" +
         "<div style='display:flex;gap:8px;justify-content:center;margin-top:10px;'>" +
-          "<span style='background:rgba(200,224,0,.2);color:var(--accent-text);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + ({ perdida_grasa:"Perder grasa", ganancia_muscular:"Ganar músculo", mantenimiento:"Mantenerme" }[alumno.objetivo] || "Sin objetivo") + "</span>" +
+          "<span style='background:rgba(200,224,0,.2);color:var(--accent-text);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + ({ perdida_grasa:"Perder grasa", ganancia_muscular:"Ganar músculo", mantenimiento:"Mantenerme" }[alumno.objetivo] || alumno.objetivo || "Sin objetivo") + "</span>" +
           "<span style='background:var(--surface2);color:var(--text-secondary);border-radius:99px;padding:4px 14px;font-size:12px;font-weight:600;'>" + (alumno.nivel||"") + "</span>" +
         "</div>" +
       "</div>";
@@ -58,10 +57,8 @@
     "</div>";
 
     // Notas del coach
-    html += sectionHead("Notas de mi coach");
-    if(notas.length === 0){
-      html += "<div style='margin:0 20px 16px;background:var(--surface);border-radius:18px;padding:20px;border:1px solid var(--border);color:var(--text-secondary);font-size:13px;text-align:center;'>Tu coach aún no te ha escrito.</div>";
-    } else {
+    if(notas.length) html += sectionHead("Notas de mi coach");
+    if(notas.length){
       html += "<div style='margin:0 20px 16px;display:flex;flex-direction:column;gap:8px;'>";
       notas.slice().reverse().slice(0,5).forEach(function(n){
         html += "<div style='background:var(--surface);border-radius:14px;padding:14px 16px;border:1px solid " + (!n.leida?"rgba(90,128,0,0.35)":"var(--border)") + ";'>" +

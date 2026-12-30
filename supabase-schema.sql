@@ -174,6 +174,73 @@ revoke execute on function es_coach(), mi_alumno(), mi_rutina(), mi_plan(), canj
 grant execute on function es_coach(), mi_alumno(), mi_rutina(), mi_plan(), canjear_codigo(text) to authenticated;
 grant execute on function hay_cupo_solicitudes() to anon, authenticated;
 
+-- Plan automático: la persona termina el diagnóstico y entra sin entrenador.
+-- Crea su ficha, rutina y comida, o las rehace si ya las tenía. Solo toca lo suyo.
+create or replace function crear_mi_plan(p_nombre text, p_perfil jsonb, p_rutina jsonb, p_plan jsonb, p_intake jsonb, p_fecha text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare v_id text; v_cod text := ''; v_b bytea; i int; v_nom text := left(trim(coalesce(p_nombre,'')), 60);
+        v_hoy text := case when p_fecha ~ '^\d{4}-\d{2}-\d{2}$' then p_fecha else to_char(now(),'YYYY-MM-DD') end;
+begin
+  if auth.uid() is null or es_coach() then raise exception 'sin permiso'; end if;
+  if length(p_rutina::text) > 60000 or length(coalesce(p_plan::text,'')) > 60000 or length(p_intake::text) > 20000
+     or jsonb_typeof(p_rutina->'dias') is distinct from 'array' then raise exception 'datos no válidos'; end if;
+  v_id := mi_alumno();
+  if v_id is not null then
+    select codigo into v_cod from alumnos where id = v_id and rutina_id = 'r_'||v_id;
+    if v_cod is null then raise exception 'este plan lo maneja un entrenador'; end if;
+    update alumnos set objetivo = p_perfil->>'objetivo', nivel = p_perfil->>'nivel', edad = (p_perfil->>'edad')::numeric,
+      genero = coalesce(p_perfil->>'genero', genero), altura = (p_perfil->>'altura')::numeric, peso_actual = (p_perfil->>'peso')::numeric where id = v_id;
+  else
+    if v_nom = '' then raise exception 'falta el nombre'; end if;
+    if (select count(*) from alumnos where extra->>'auto' = 'si' and (extra->>'creado')::timestamptz > now() - interval '1 hour') >= 60
+      then raise exception 'cupo lleno'; end if;
+    v_id := 'a_'||replace(gen_random_uuid()::text,'-','');
+    v_b := decode(replace(gen_random_uuid()::text,'-',''),'hex');
+    foreach i in array array[0,1,2,3,4,5,10,11] loop
+      v_cod := v_cod || substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + get_byte(v_b,i) % 31, 1);
+    end loop;
+    insert into alumnos(id, codigo, nombre, edad, genero, objetivo, nivel, peso_inicial, peso_actual, altura, fecha_inicio, rutina_id, plan_alimentacion_id, activo, extra)
+    values (v_id, v_cod, v_nom, (p_perfil->>'edad')::numeric, p_perfil->>'genero', p_perfil->>'objetivo', p_perfil->>'nivel',
+      (p_perfil->>'peso')::numeric, (p_perfil->>'peso')::numeric, (p_perfil->>'altura')::numeric, v_hoy, 'r_'||v_id, 'p_'||v_id, true,
+      jsonb_build_object('auto','si','creado',now()));
+    insert into accesos(user_id, alumno_id) values (auth.uid(), v_id) on conflict (user_id) do update set alumno_id = excluded.alumno_id;
+  end if;
+  delete from rutinas where id = 'r_'||v_id;
+  insert into rutinas(id, nombre, descripcion, objetivo, nivel, duracion_semanas, mesociclo, dias, extra)
+  values ('r_'||v_id, left(p_rutina->>'nombre',80), left(p_rutina->>'descripcion',300), p_rutina->>'objetivo', p_rutina->>'nivel', 8, '', p_rutina->'dias', '{"auto":"si"}');
+  delete from planes where id = 'p_'||v_id;
+  if jsonb_typeof(p_plan->'comidas') = 'array' then
+    insert into planes(id, nombre, objetivo, calorias_objetivo, macros, descripcion, suplementos, comidas, extra)
+    values ('p_'||v_id, left(p_plan->>'nombre',80), p_plan->>'objetivo', (p_plan->>'calorias_objetivo')::numeric, p_plan->'macros', left(p_plan->>'descripcion',300), '[]', p_plan->'comidas', '{"auto":"si"}');
+  end if;
+  insert into datos_alumno(alumno_id, clave, data) values (v_id, 'intake', p_intake)
+    on conflict (alumno_id, clave) do update set data = excluded.data;
+  insert into pesos(alumno_id, fecha, kg) values (v_id, v_hoy, (p_perfil->>'peso')::numeric)
+    on conflict (alumno_id, fecha) do update set kg = excluded.kg;
+  return jsonb_build_object('id', v_id, 'codigo', v_cod);
+end $$;
+revoke execute on function crear_mi_plan(text,jsonb,jsonb,jsonb,jsonb,text) from public, anon;
+grant execute on function crear_mi_plan(text,jsonb,jsonb,jsonb,jsonb,text) to authenticated;
+
+-- ── AVISOS ───────────────────────────────────────────────────
+-- A quién avisar ahora: le toca entrenar hoy, a esta hora, y aún no entrenó.
+-- Solo responde a quien tenga la clave privada de avisos (aquí va su huella, no la clave).
+create or replace function avisos_pendientes(p_clave text, p_hora int)
+returns table(alumno text, sub jsonb, texto text)
+language sql stable security definer set search_path = public as $$
+  with h as (select (now() at time zone 'America/Guayaquil')::date as dia)
+  select a.id, d.data->'sub', d.data->'dias'->>(extract(dow from h.dia)::int::text)
+  from h, datos_alumno d join alumnos a on a.id = d.alumno_id and a.activo
+  where d.clave = 'avisos'
+    and encode(sha256(convert_to(p_clave,'UTF8')),'hex') = 'c9902279609d4655bb80e9f911125edca36929d1503e7730127c6605d91af521'
+    and d.data->>'hora' = p_hora::text
+    and jsonb_typeof(d.data->'sub') = 'object'
+    and d.data->'dias' ? (extract(dow from h.dia)::int::text)
+    and not exists (select 1 from registros r where r.alumno_id = a.id and r.fecha::text = h.dia::text);
+$$;
+revoke all on function avisos_pendientes(text,int) from public;
+grant execute on function avisos_pendientes(text,int) to anon;
+
 -- El alumno edita su perfil, pero no su código, plan, precio ni estado
 create or replace function proteger_alumno() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -267,3 +334,109 @@ create policy "fitapp fotos" on storage.objects for all to authenticated
 -- 1. Authentication → Users → Add user (tu correo y una contraseña que solo tú sepas)
 -- 2. Cambia el correo aquí abajo, quita los dos guiones y ejecuta solo esa línea:
 -- insert into coaches(user_id) select id from auth.users where email = 'TU_CORREO';
+
+-- ── PREGUNTAS ────────────────────────────────────────────────
+-- El alumno pregunta, la IA responde (.github/workflows/preguntas.yml)
+create table if not exists preguntas (
+  id bigint generated always as identity primary key,
+  alumno_id text not null references alumnos(id) on delete cascade,
+  texto text not null, sobre text, respuesta text,
+  creado timestamptz not null default now(), respondido timestamptz
+);
+create index if not exists preguntas_alumno on preguntas(alumno_id, creado desc);
+alter table preguntas enable row level security;
+revoke all on preguntas from anon, authenticated;
+grant select on preguntas to authenticated;
+drop policy if exists "alumno" on preguntas;
+create policy "alumno" on preguntas for select to authenticated using (alumno_id = (select mi_alumno()) or (select es_coach()));
+
+-- Máximo 10 por persona y 300 en total al día: así el gasto tiene techo
+create or replace function preguntar(p_texto text, p_sobre text) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare v text := mi_alumno(); t text := left(btrim(coalesce(p_texto,'')), 500);
+begin
+  if v is null then return 'sin_sesion'; end if;
+  if length(t) < 3 then return 'vacia'; end if;
+  perform pg_advisory_xact_lock(hashtext('preguntar'));
+  if (select count(*) from preguntas where alumno_id = v and creado > now() - interval '1 day') >= 10
+  or (select count(*) from preguntas where creado > now() - interval '1 day') >= 300 then return 'limite'; end if;
+  insert into preguntas(alumno_id, texto, sobre) values (v, t, left(p_sobre, 80));
+  return 'ok';
+end $$;
+revoke all on function preguntar(text,text) from public, anon;
+grant execute on function preguntar(text,text) to authenticated;
+
+create or replace function clave_envio_ok(p_clave text) returns boolean
+language sql immutable set search_path = public as $$
+  select encode(sha256(convert_to(coalesce(p_clave,''),'UTF8')),'hex') = 'c9902279609d4655bb80e9f911125edca36929d1503e7730127c6605d91af521';
+$$;
+revoke all on function clave_envio_ok(text) from public, anon, authenticated;
+
+-- Va sin nombre, código ni teléfono: solo lo que hace falta para responder bien
+create or replace function preguntas_pendientes(p_clave text)
+returns table(id bigint, texto text, sobre text, perfil jsonb)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.texto, p.sobre, jsonb_build_object('edad', a.edad, 'objetivo', a.objetivo, 'nivel', a.nivel,
+    'lugar', d.data->'lugar_entreno', 'lesiones', d.data->'lesiones', 'salud', d.data->'condiciones_medicas', 'no_come', d.data->'alergias')
+  from preguntas p join alumnos a on a.id = p.alumno_id and a.activo
+  left join datos_alumno d on d.alumno_id = a.id and d.clave = 'intake'
+  where clave_envio_ok(p_clave) and p.respuesta is null and p.creado > now() - interval '3 days'
+  order by p.creado limit 30;
+$$;
+
+-- Guarda la respuesta y devuelve a dónde mandar el aviso (o nada)
+create or replace function responder_pregunta(p_clave text, p_id bigint, p_respuesta text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare v text;
+begin
+  if not clave_envio_ok(p_clave) then return null; end if;
+  update preguntas set respuesta = left(p_respuesta, 1500), respondido = now()
+   where id = p_id and respuesta is null returning alumno_id into v;
+  return (select data->'sub' from datos_alumno where alumno_id = v and clave = 'avisos');
+end $$;
+revoke all on function preguntas_pendientes(text), responder_pregunta(text,bigint,text) from public;
+grant execute on function preguntas_pendientes(text), responder_pregunta(text,bigint,text) to anon;
+
+-- ── SALUD DEL CELULAR ────────────────────────────────────────
+-- El atajo del iPhone manda pasos, sueño y calorías con una clave propia que solo sirve para eso
+create table if not exists salud_claves (
+  alumno_id text primary key references alumnos(id) on delete cascade,
+  huella text not null unique
+);
+alter table salud_claves enable row level security;
+revoke all on salud_claves from anon, authenticated;
+
+create or replace function crear_clave_salud() returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare v text := mi_alumno(); k text := replace(gen_random_uuid()::text, '-', '');
+begin
+  if v is null then raise exception 'sin_sesion'; end if;
+  insert into salud_claves values (v, encode(sha256(convert_to(k,'UTF8')),'hex'))
+  on conflict (alumno_id) do update set huella = excluded.huella;
+  return k;
+end $$;
+revoke all on function crear_clave_salud() from public, anon;
+grant execute on function crear_clave_salud() to authenticated;
+
+-- El iPhone en español escribe los decimales con coma
+create or replace function numero_salud(t text, tope numeric) returns numeric
+language sql immutable as $$
+  select case when replace(btrim(t), ',', '.') ~ '^[0-9]{1,7}([.][0-9]{1,20})?$' then least(round(replace(btrim(t), ',', '.')::numeric, 1), tope) else 0 end
+$$;
+
+create or replace function guardar_salud(p_clave text, p_fecha text, p_pasos text default null, p_sueno text default null, p_calorias text default null) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare v text;
+begin
+  select s.alumno_id into v from salud_claves s join alumnos a on a.id = s.alumno_id and a.activo
+  where s.huella = encode(sha256(convert_to(coalesce(btrim(p_clave),''),'UTF8')),'hex');
+  if v is null then return 'Clave incorrecta'; end if;
+  if p_fecha is null or p_fecha not in (to_char(now(),'YYYY-MM-DD'), to_char(now() - interval '1 day','YYYY-MM-DD'), to_char(now() + interval '1 day','YYYY-MM-DD')) then return 'Fecha incorrecta'; end if;
+  insert into progreso_diario as d (alumno_id, fecha, pasos, sueno_h, calorias_activas)
+  values (v, p_fecha, round(coalesce(numero_salud(p_pasos,100000),0)), coalesce(numero_salud(p_sueno,24),0), round(coalesce(numero_salud(p_calorias,10000),0)))
+  on conflict (alumno_id, fecha) do update set pasos = greatest(coalesce(d.pasos,0), excluded.pasos),
+    sueno_h = greatest(coalesce(d.sueno_h,0), excluded.sueno_h), calorias_activas = greatest(coalesce(d.calorias_activas,0), excluded.calorias_activas);
+  return 'Listo';
+end $$;
+revoke all on function guardar_salud(text,text,text,text,text) from public;
+grant execute on function guardar_salud(text,text,text,text,text) to anon, authenticated;

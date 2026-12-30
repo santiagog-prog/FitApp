@@ -26,7 +26,7 @@
     header.innerHTML = "<div class='ssh-back' id='gym-back' style='cursor:pointer;'>← <span>" + (gym.nombre||"Mi Gimnasio") + "</span></div>";
 
     if(!gym.activo){
-      document.getElementById("page-gym").innerHTML = "<p class='px' style='padding-top:40px;text-align:center;color:var(--text-secondary);'>Tu coach aún no ha puesto los datos de su gimnasio.</p>";
+      document.getElementById("page-gym").innerHTML = "<p class='px' style='padding-top:40px;text-align:center;color:var(--text-secondary);'>Aún no hay datos del gimnasio.</p>";
       document.getElementById("gym-back").addEventListener("click", function(){ window.irAPagina("mas"); });
       return;
     }

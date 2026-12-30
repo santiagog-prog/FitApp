@@ -5,6 +5,7 @@
   "use strict";
 
   function svgIcon(tipo){
+    if(tipo === "bell") return window.icono("campana", 20);
     var icons = {
       camera:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>',
       target:   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
@@ -55,7 +56,7 @@
       '<div style="flex:1;">' +
         '<div style="font-size:17px;font-weight:700;color:var(--text);">' + (alumno ? alumno.nombre + " " + (alumno.apellido||"") : "—") + '</div>' +
         '<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Código: <strong style="color:var(--accent-text);">' + (alumno ? alumno.codigo : "—") + '</strong></div>' +
-        (gymInfo && gymInfo.nombre ? '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">🏟️ '+gymInfo.nombre+'</div>' : '') +
+        (gymInfo && gymInfo.nombre ? '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">'+gymInfo.nombre+'</div>' : '') +
       '</div>' +
       '<button id="mas-btn-salir" style="padding:6px 14px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.2);border-radius:99px;color:#FF3B30;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">Salir</button>' +
     '</div>';
@@ -65,21 +66,26 @@
     // Sección: Yo
     html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Yo</div>';
     html += itemRow("person",   "#0A84FF", "Mi perfil",         "Datos personales y preferencias",      "mas-btn-perfil");
+    if(alumno && alumno.auto) html += itemRow("target", "#6F8C00", "Cambiar mi plan", "Otros días, otro lugar u otra meta", "mas-btn-plan");
     html += itemRow("camera",   "#0A84FF", "Fotos de progreso", "Sube tu foto semanal",                 "mas-btn-fotos");
     html += itemRow("edit",     "#8E44AD", "Editar perfil",     "Nombre, altura, edad y peso",   "mas-btn-editar");
+
+    if(window.Avisos) html += itemRow("bell", "#6F8C00", "Avisos", window.Avisos.texto(), "mas-btn-avisos");
 
     // Sección: Actividad
     html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">Actividad</div>';
     html += itemRow("target",   "#FF9500", "Hábitos",           "Marca tus hábitos diarios",            "mas-btn-habitos");
     html += itemRow("shoe",     "#5AC8FA", "Cardio y pasos",    "Registra tus pasos y sesiones",        "mas-btn-cardio");
-    html += itemRow("video",    "#FF6B5B", "Videos de técnica", "Historial enviado a tu coach",         "mas-btn-videos");
+    html += itemRow("video", "#FF6B5B", "Videos de ejercicios", "Cómo hacer cada uno", "mas-btn-tecnica");
+    if(gymInfo && gymInfo.whatsapp) html += itemRow("video", "#FF6B5B", "Videos de técnica", "Historial enviado a tu coach", "mas-btn-videos");
 
-    // Sección: Gym
-    html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">Gym</div>';
-    html += itemRow("building", "#34C759", "Mi gimnasio",       gymInfo && gymInfo.nombre ? gymInfo.nombre : "Horarios y clases", "mas-btn-gym");
-
-    var wa = gymInfo && gymInfo.whatsapp ? gymInfo.whatsapp.replace(/[^0-9]/g,"") : "";
-    html += itemRow("chat", "#25D366", "Hablar con mi coach", wa ? "Contacto directo por WhatsApp" : "Escríbele a tu entrenador", "mas-btn-coach");
+    // Sección: Ayuda. Con entrenador, le escribe a él; sin entrenador, a quien hace la app
+    var wa = String((gymInfo && gymInfo.whatsapp) || "").replace(/\D/g,""), propio = !wa;
+    if(propio) wa = String(window.db.config.WHATSAPP_COACH || "").replace(/\D/g,"");
+    html += '<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">Ayuda</div>';
+    html += itemRow("chat", "#0A84FF", "Preguntar", "Sobre tu rutina o tu comida", "mas-btn-preg");
+    if(gymInfo && gymInfo.activo) html += itemRow("building", "#34C759", "Mi gimnasio", gymInfo.nombre || "Horarios y clases", "mas-btn-gym");
+    if(wa) html += itemRow("chat", "#25D366", propio ? "Dar mi opinión" : "Hablar con mi coach", propio ? "Dinos qué falla o qué falta" : "Por WhatsApp", "mas-btn-coach");
 
     html += '</div></div>';
 
@@ -92,21 +98,27 @@
     nav("mas-btn-editar",  "editar");
     nav("mas-btn-habitos", "habitos");
     nav("mas-btn-cardio",  "cardio");
+    nav("mas-btn-tecnica", "videos");
     nav("mas-btn-gym",     "gym");
+
+    document.getElementById("mas-btn-preg").addEventListener("click", window.Ayuda.abrir);
+    var btnAv = document.getElementById("mas-btn-avisos");
+    if(btnAv) btnAv.addEventListener("click", function(){ window.Avisos.abrir(); });
 
     var btnVideos = document.getElementById("mas-btn-videos");
     if(btnVideos) btnVideos.addEventListener("click", window._abrirHistorialVideos);
 
     var btnCoach = document.getElementById("mas-btn-coach");
-    if(btnCoach){
-      btnCoach.addEventListener("click", function(){
-        if(wa){
-          window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent("¡Hola! Tengo una consulta sobre mi entrenamiento."), "_blank");
-        } else {
-          window.mostrarToast && window.mostrarToast("Tu coach no tiene WhatsApp registrado aún");
-        }
-      });
-    }
+    if(btnCoach) btnCoach.addEventListener("click", function(){
+      window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(propio ? "Hola, estoy probando FitApp. Mi opinión: " : "¡Hola! Tengo una consulta sobre mi entrenamiento."), "_blank", "noopener");
+    });
+
+    // Rehacer el plan: el diagnóstico abre con sus respuestas de antes ya marcadas
+    var btnPlan = document.getElementById("mas-btn-plan");
+    if(btnPlan) btnPlan.addEventListener("click", function(){
+      try { sessionStorage.setItem("fitapp_diag", JSON.stringify(window.db.getDato(alumno.id, "intake") || {})); } catch(e){}
+      location.href = "../intake.html?cambiar=1";
+    });
 
     var btnSalir = document.getElementById("mas-btn-salir");
     if(btnSalir){
@@ -138,7 +150,7 @@
     modal.innerHTML =
       '<div class="modal-bottom-sheet">' +
       '<div class="modal-handle"></div>' +
-      '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">📹 Mis videos de técnica</div>' +
+      '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">Mis videos de técnica</div>' +
       itemsHtml +
       '<button id="modal-close-videos" style="width:100%;height:48px;background:var(--surface2);color:var(--text-muted);border:none;border-radius:50px;font-size:14px;font-family:inherit;cursor:pointer;margin-top:16px;">Cerrar</button>' +
       '</div>';

@@ -1086,7 +1086,7 @@
 
   // ── RUTINAS ──────────────────────────────────────────────
   window.render_rutinas = function(){
-    var rutinas = window.db.getRutinas();
+    var rutinas = window.db.getRutinas().filter(function(r){ return !r.auto; });
     var html = "<h1>Rutinas</h1><button class='btn-coach' id='btn-add-rutina' style='margin-bottom:18px;'>+ Nueva rutina</button>";
     rutinas.forEach(function(r){
       html += "<div class='coach-card'><strong>" + r.nombre + "</strong>" + (r.mesociclo ? " — " + r.mesociclo : "") + "<br>" +
@@ -1209,7 +1209,7 @@
 
   // ── ALIMENTACIÓN ─────────────────────────────────────────
   window.render_alimentacion = function(){
-    var planes = window.db.getPlanes();
+    var planes = window.db.getPlanes().filter(function(p){ return !p.auto; });
     var html = "<h1>Alimentación</h1><button class='btn-coach' id='btn-add-plan' style='margin-bottom:18px;'>+ Nuevo plan</button>";
     planes.forEach(function(p){
       html += "<div class='coach-card'><strong>" + p.nombre + "</strong><br><span style='color:#999;font-size:.85rem;'>" + p.calorias_objetivo + " kcal · " + p.comidas.length + " comidas · " + cuantos("plan_alimentacion_id", p.id) + "</span>" + botonesEditar(p.id) + "</div>";
@@ -1676,12 +1676,12 @@
       horario_entreno:"Horario de entreno", lugar_entreno:"Lugar de entreno",
       tipos_entreno:"Tipos de entrenamiento previos", lesiones:"Lesiones", lesiones_detalle:"Detalle lesiones",
       condiciones_medicas:"Condiciones médicas", condiciones_detalle:"Detalle condiciones",
-      medicacion:"Medicación", medicacion_detalle:"Detalle medicación", alergias:"Alergias",
+      medicacion:"Medicación", medicacion_detalle:"Detalle medicación", alergias:"No come",
       comidas_diarias:"Comidas al día", alimentos_evitar:"Alimentos que evita",
       hidratacion:"Hidratación", suplementos:"Suplementos", suplementos_detalle:"Detalle suplementos",
       gym_nombre:"Gimnasio", gym_horario:"Horario en el gym", compania_gym:"Entrena con",
       motivacion:"Motivación", que_fallo:"Qué le ha fallado antes", extra:"Notas extra",
-      veces_dejado:"Veces que lo dejó", cuando_deja:"Cuándo lo deja", semana_critica:"Semana crítica", edad:"Edad",
+      veces_dejado:"Veces que lo dejó", cuando_deja:"Cuándo lo deja", semana_critica:"Semana crítica", edad:"Edad", enfoque:"Quiere trabajar más", flexiones:"Flexiones seguidas", permiso_medico:"Permiso médico",
       prueba_sentadillas:"Sentadillas en 30 s", prueba_flexiones:"Flexiones en 30 s", tipo_flexion:"Tipo de flexión",
       calorias_estimadas:"Calorías estimadas", fecha_intake:"Fecha de intake"
     };

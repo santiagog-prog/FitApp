@@ -39,27 +39,32 @@
   function guardarBorrador(){
     try{ localStorage.setItem(claveBorrador(), JSON.stringify({ inicio:_workout.inicio, guardado:Date.now(), fecha:_workout.fecha,
       diaRutina:_workout.diaRutina, rutina:{ id:(_workout.rutina||{}).id, mesociclo:(_workout.rutina||{}).mesociclo },
-      seriesData:_workout.seriesData, historialPrev:_workout.historialPrev })); }catch(e){}
+      seriesData:_workout.seriesData, historialPrev:_workout.historialPrev, consejo:_workout.consejo })); }catch(e){}
   }
   function borrarBorrador(){ try{ localStorage.removeItem(claveBorrador()); }catch(e){} }
+  // ¿Quedó un entreno abierto hace menos de 2 horas? La app vuelve directo a él
+  window.entrenoAbierto = function(){
+    try{ var b=JSON.parse(localStorage.getItem(claveBorrador())); return !!(b && b.diaRutina && Date.now()-b.guardado < 7200000); }catch(e){ return false; }
+  };
   function recuperarBorrador(){
     var b=null;
     try{ b=JSON.parse(localStorage.getItem(claveBorrador())); }catch(e){}
     if(!b) return false;
     if(!b.diaRutina || Date.now()-b.guardado > 12*3600000){ borrarBorrador(); return false; }
-    // Si estuvo cerrada más de 15 min, ese rato no cuenta como entreno
+    // Salir de la app no detiene el entreno: hasta 2 horas fuera siguen contando
     var fuera=Date.now()-b.guardado;
-    _workout.inicio=b.inicio+(fuera>900000?fuera:0);
+    _workout.inicio=b.inicio+(fuera>7200000?fuera:0);
     _workout.fecha=b.fecha;
     _workout.diaRutina=b.diaRutina; _workout.diaNumero=b.diaRutina.numero;
     _workout.rutina=window.db.getRutinaPorId(b.rutina.id)||b.rutina;
     _workout.ejercicios=b.diaRutina.ejercicios; _workout.claves=clavesDe(_workout.ejercicios);
-    _workout.seriesData=b.seriesData; _workout.historialPrev=b.historialPrev||{};
+    _workout.seriesData=b.seriesData; _workout.historialPrev=b.historialPrev||{}; _workout.consejo=b.consejo||{};
     arrancarCron();
     return true;
   }
   function arrancarCron(){
-    pararCron();
+    if(_workout.cronInterval) clearInterval(_workout.cronInterval);
+    window.Crono.encendida(true);
     _workout.cronInterval=setInterval(function(){
       var el=document.getElementById("me-timer-display");
       if(el) el.textContent=reloj();
@@ -173,7 +178,7 @@
         "<div style='font-size:13px;font-weight:700;color:var(--text);'>Progreso semanal</div>" +
         "<div style='display:flex;align-items:center;gap:12px;'>" +
           "<span style='font-size:11px;color:var(--text-muted);'>" + (metaSemana ? completadosSemana + " de " + metaSemana : completadosSemana) + (metaSemana === 1 ? " entreno" : " entrenos") + "</span>" +
-          (rachaAct > 0 ? "<span style='font-size:11px;font-weight:700;color:var(--accent-text);'>🔥 Racha de " + rachaAct + "</span>" : "") +
+          (rachaAct > 0 ? "<span style='font-size:11px;font-weight:700;color:var(--accent-text);'>Racha de " + rachaAct + "</span>" : "") +
         "</div>" +
       "</div>" +
       "<div style='display:flex;gap:5px;margin-bottom:8px;'>" +
@@ -219,7 +224,7 @@
           "<div class='act-icon' style='background:rgba(52,199,89,0.12);'>" +
             (t.done
               ? "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#34C759' stroke-width='2.5' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>"
-              : "<span style='font-size:18px;'>🍽️</span>") +
+              : window.icono('plato')) +
           "</div>" +
           "<div class='act-body'>" +
             "<div class='act-nombre" + (t.done?" done":"") + "'>Plan de alimentación</div>" +
@@ -232,7 +237,7 @@
           "<div class='act-icon' style='background:rgba(255,45,85,0.12);'>" +
             (t.done
               ? "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='#FF2D55' stroke-width='2.5' stroke-linecap='round'><polyline points='20 6 9 17 4 12'/></svg>"
-              : "<span style='font-size:18px;'>🚶</span>") +
+              : window.icono('caminar')) +
           "</div>" +
           "<div class='act-body'>" +
             "<div class='act-nombre" + (t.done?" done":"") + "'>Caminar</div>" +
@@ -244,11 +249,11 @@
     });
 
     if(!rutina){
-      html += "<div class='actividad-row'><div class='act-icon pendiente'>🏋️</div>" +
-        "<div class='act-body'><div class='act-nombre'>Tu rutina está en camino</div><div class='act-estado'>Tu coach aún no te ha asignado una</div></div></div>";
+      html += "<div class='actividad-row'><div class='act-icon pendiente'>" + window.icono('pesa') + "</div>" +
+        "<div class='act-body'><div class='act-nombre'>Tu rutina está en camino</div><div class='act-estado'>La verás aquí</div></div></div>";
     } else if(!diaRutina || diaRutina.tipo === "descanso"){
       html += "<div class='actividad-row'>" +
-        "<div class='act-icon nutri'>🌙</div>" +
+        "<div class='act-icon nutri'>" + window.icono('luna') + "</div>" +
         "<div class='act-body'><div class='act-nombre'>Día de descanso</div><div class='act-estado'>Tu cuerpo mejora mientras descansa</div></div>" +
       "</div>" +
       "<button id='ag-cambiar-rutina' class='outline-btn' style='width:calc(100% - 32px);margin:0 16px 4px;font-family:inherit;font-size:13px;'>Quiero entrenar igual</button>";
@@ -279,7 +284,7 @@
     modal.className = "modal-celebracion";
     modal.innerHTML =
       "<div class='mc-card' style='text-align:center;'>" +
-        "<div style='font-size:40px;margin-bottom:8px;'>🚶</div>" +
+        
         "<h2 style='margin-bottom:4px;'>Caminar</h2>" +
         "<div style='font-size:12px;color:var(--text-muted);margin-bottom:18px;'>Meta: " + window.db.metaDe(alumno.id, "pasos").toLocaleString("es") + " pasos</div>" +
         "<input id='input-pasos-dia' type='number' min='0' max='100000' inputmode='numeric' aria-label='Pasos del día' placeholder='0' value='" + (prog.pasos||"") + "' " +
@@ -346,7 +351,7 @@
       if(dia.tipo === "descanso") return;
       itemsHTML +=
         "<button class='ag-dia-opt' data-idx='"+idx+"' style='display:flex;align-items:center;gap:14px;width:100%;padding:14px 20px;background:none;border:none;border-bottom:1px solid var(--border);cursor:pointer;touch-action:manipulation;text-align:left;font-family:inherit;'>" +
-          "<div style='width:40px;height:40px;border-radius:12px;background:rgba(200,224,0,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;'>🏋️</div>" +
+          "<div style='width:40px;height:40px;border-radius:12px;background:rgba(200,224,0,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;'>" + window.icono('pesa') + "</div>" +
           "<div style='flex:1;'>" +
             "<div style='font-size:15px;font-weight:700;color:var(--text);'>" + dia.nombre + "</div>" +
             "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>" + dia.ejercicios.length + " ejercicios" + (dia.dia_semana ? " · " + dia.dia_semana : "") + "</div>" +
@@ -406,11 +411,10 @@
           var meso = rutina.mesociclo || "";
           var parts = meso.split("–").map(function(s){ return s.trim(); });
           if(parts.length < 2) return "<div style='font-size:12px;color:var(--text-muted);margin-bottom:16px;letter-spacing:.3px;'>" + meso + "</div>";
-          var icons = ["🏋️", "🔄", "🎯", "📅"];
           return "<div style='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;'>" +
             parts.map(function(p,i){
               return "<div style='display:inline-flex;align-items:center;gap:5px;padding:5px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:50px;font-size:11px;font-weight:600;color:var(--text-muted);letter-spacing:.2px;'>" +
-                "<span>" + (icons[i]||"•") + "</span>" +
+                
                 "<span>" + p + "</span>" +
               "</div>";
             }).join("") +
@@ -419,7 +423,7 @@
         "<div style='display:flex;gap:20px;'>" +
           "<div style='display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-muted);'>" +
             "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><circle cx='12' cy='12' r='10'/><path d='M12 6v6l4 2'/></svg>" +
-            "~" + (diaRutina.ejercicios.length*8) + " min" +
+            (diaRutina.minutos || "~" + diaRutina.ejercicios.length*8) + " min" +
           "</div>" +
           "<div style='display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-muted);'>" +
             "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><path d='M6 4v16M18 4v16M6 12h12'/></svg>" +
@@ -458,14 +462,15 @@
       grupo.items.forEach(function(ej){
         contador++;
         var svgAnim = (window.getEjercicioSVG ? window.getEjercicioSVG(ej.nombre) : "");
-        var tecnica = (window.getEjercicioTecnica ? window.getEjercicioTecnica(ej.nombre) : null);
+        var propio = !!(ej.foto && ej.nota_tecnica); // trae su video y su explicación
+        var tecnica = (!propio && window.getEjercicioTecnica ? window.getEjercicioTecnica(ej.nombre) : null);
         var cardId = "prev-ej-" + contador;
         html +=
           "<div style='border:1px solid var(--border);border-radius:16px;margin-bottom:10px;overflow:hidden;background:var(--surface);'>" +
           // Cabecera siempre visible
           "<div id='head-" + cardId + "' style='display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;'>" +
             "<div style='width:50px;height:50px;border-radius:12px;background:var(--surface2);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;'>" +
-              (svgAnim || "<span style='font-size:22px;'>💪</span>") +
+              (ej.foto ? "<img src='" + ej.foto + "' alt='' style='width:100%;height:100%;object-fit:cover;'>" : svgAnim || "<span style='font-size:22px;'></span>") +
             "</div>" +
             "<div style='flex:1;min-width:0;'>" +
               "<div style='font-size:15px;font-weight:700;color:var(--text);'>" + ej.nombre + "</div>" +
@@ -477,7 +482,7 @@
           // Cuerpo expandible (oculto por defecto)
           "<div id='body-" + cardId + "' style='display:none;padding:0 16px 16px;'>" +
             // Animación grande — canvas 60fps
-            (window.getEjercicioAnimHTML ? (function(){
+            (propio ? renderBotonVideo(ej) : window.getEjercicioAnimHTML ? (function(){
               var uid3 = "body-anim-" + cardId;
               return "<div style='width:100%;height:200px;border-radius:14px;background:linear-gradient(135deg,rgba(200,224,0,0.06),var(--surface2));margin-bottom:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;'>" +
                 window.getEjercicioAnimHTML(ej.nombre, uid3) +
@@ -493,7 +498,7 @@
                 "</div>";
               }).join("")
             ) : "") +
-            (ej.nota_tecnica ? "<div style='background:rgba(200,224,0,0.12);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13px;color:var(--text-muted);'>ℹ️ " + ej.nota_tecnica + "</div>" : "") +
+            (ej.nota_tecnica ? "<div style='background:rgba(200,224,0,0.12);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:13px;color:var(--text-muted);'>" + ej.nota_tecnica + "</div>" : "") +
           "</div>" +
           "</div>";
       });
@@ -511,7 +516,7 @@
         headEl.addEventListener("click", function(){
           var open = bodyEl.style.display === "block";
           bodyEl.style.display = open ? "none" : "block";
-          var chev = headEl.querySelector("div:last-child");
+          var chev = headEl.lastElementChild;
           if(chev) chev.textContent = open ? "›" : "⌄";
           // Iniciar animación al abrir
           if(!open && window.startAllAnimaciones){
@@ -532,6 +537,7 @@
     _workout.claves       = clavesDe(diaRutina.ejercicios);
     _workout.seriesData   = {};
     _workout.historialPrev = {};
+    _workout.consejo      = {};
     _workout.inicio       = Date.now();
     _workout.fecha        = window.db.fechaHoy();
     _workout.diaNumero    = diaRutina.numero;
@@ -560,12 +566,20 @@
       var key = _workout.claves[i];
       var prev = Array.isArray(prevEjData[key]) ? prevEjData[key].filter(function(s){ return s.done !== false; }) : [];
       _workout.seriesData[key] = [];
+      // Mismo ejercicio en otro día (o de un plan anterior): también sirve de referencia
+      if(!prev.length) registros.slice().reverse().some(function(r){
+        var s = r.series_data && r.series_data[key];
+        prev = Array.isArray(s) ? s.filter(function(x){ return x.done !== false; }) : [];
+        return prev.length;
+      });
       _workout.historialPrev[key] = prev;
+      var sug = window.FITAPP_GEN ? window.FITAPP_GEN.siguiente(ej, prev) : null;
+      _workout.consejo[key] = sug ? sug.texto : ej.con_peso ? "Empieza liviano: que te sobren 2 o 3 repeticiones." : "";
       for(var s=0; s<(ej.series||3); s++){
         var prevSerie = prev[s] || {};
         _workout.seriesData[key].push({
-          reps: prevSerie.reps || parseInt(ej.repeticiones) || 0,
-          kg:   +prevSerie.kg || +ej.peso_sugerido || 0,
+          reps: sug ? sug.reps : prevSerie.reps || parseInt(ej.repeticiones) || 0,
+          kg:   sug ? sug.kg : +prevSerie.kg || +ej.peso_sugerido || 0,
           done: false
         });
       }
@@ -586,10 +600,10 @@
     var _uLbl  = _unit === "lbs" ? "lbs" : "kg";
 
     var html =
-      "<div style='padding:0 20px 12px;display:flex;align-items:center;justify-content:space-between;'>" +
-        "<div style='text-align:center;'>" +
-          "<div id='me-timer-display' style='font-size:28px;font-weight:800;color:var(--accent-text);font-family:\"Space Mono\",monospace;letter-spacing:2px;'>" + reloj() + "</div>" +
-          "<div style='font-size:10px;color:var(--text-muted);'>TIEMPO DE ENTRENO</div>" +
+      "<div style='padding:14px 20px 12px;display:flex;align-items:center;justify-content:space-between;'>" +
+        "<div style='text-align:left;'>" +
+          "<div id='me-timer-display' role='timer'>" + reloj() + "</div>" +
+          "<div style='font-size:13px;color:var(--text-secondary);margin-top:4px;'>Tiempo</div>" +
         "</div>" +
         // Toggle kg/lbs
         "<div style='display:flex;gap:0;border:1px solid var(--border);border-radius:20px;overflow:hidden;'>" +
@@ -632,7 +646,7 @@
             "<div style='font-size:15px;font-weight:600;color:var(--text);'>" + (window.traducirEjercicio ? window.traducirEjercicio(ej.nombre) : ej.nombre) + "</div>" +
             "<div style='font-size:12px;color:var(--text-muted);margin-top:2px;'>" + ej.series + " series · " + ej.repeticiones + "</div>" +
           "</div>" +
-          "<span id='ok-ej-" + ejIdx + "' style='display:" + (todasDone?"inline":"none") + ";background:rgba(52,199,89,0.12);color:#248A3D;border-radius:50px;padding:3px 10px;font-size:11px;font-weight:700;'>✓</span>" +
+          "<span id='ok-ej-" + ejIdx + "' style='display:" + (todasDone?"inline":"none") + ";background:rgba(52,199,89,0.12);color:#1E7D35;border-radius:50px;padding:3px 10px;font-size:11px;font-weight:700;'>✓</span>" +
           "<div id='chev-ej-" + ejIdx + "' style='color:var(--text-muted);font-size:18px;margin-left:8px;transition:transform .2s;'>" + (ejIdx===0?"⌄":"›") + "</div>" +
         "</div>";
 
@@ -640,14 +654,18 @@
       html += "<div id='series-card-" + ejIdx + "' class='me-ej-body-expand' style='display:" + (ejIdx===0?"block":"none") + ";'>";
 
       if(ej.nota_tecnica){
-        html += "<div style='background:rgba(200,224,0,0.12);border-radius:10px;padding:10px 12px;margin-bottom:14px;font-size:13px;color:var(--text-muted);'>ℹ️ " + ej.nota_tecnica + "</div>";
+        html += "<div style='background:rgba(200,224,0,0.12);border-radius:10px;padding:10px 12px;margin-bottom:2px;font-size:14px;color:var(--text);'>" + ej.nota_tecnica + "</div>";
+        html += "<button class='ay-ej' data-ej=\"" + ej.nombre.replace(/"/g,"") + "\" onclick='window.Ayuda.abrir(this.getAttribute(\"data-ej\"))'>No entiendo este ejercicio</button>";
       }
+
+      var consejo = (_workout.consejo || {})[ejKey];
+      if(consejo) html += "<div style='font-size:14px;font-weight:700;color:var(--accent-text);margin-bottom:12px;'>" + consejo + "</div>";
 
       // Historial sesión anterior
       var prevH = (_workout.historialPrev && _workout.historialPrev[ejKey]) || [];
       if(prevH.length){
         html += "<div style='background:var(--surface2);border-radius:10px;padding:8px 12px;margin-bottom:12px;border:1px solid var(--border);'>" +
-          "<div style='font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;'>📊 Sesión anterior</div>" +
+          "<div style='font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;'>Sesión anterior</div>" +
           "<div style='display:flex;flex-wrap:wrap;gap:6px;'>" +
           prevH.map(function(ps, pi){
             var prevKgD = _kgToD(ps.kg || 0);
@@ -658,13 +676,14 @@
           "</div></div>";
       }
 
+      if(esTiempo(ej)) html += "<button class='me-crono' onclick='window._cronoSerie(" + ejIdx + ")'>Empezar cronómetro</button>";
       series.forEach(function(serie, sIdx){
         html +=
           "<div id='serie-row-" + ejIdx + "-" + sIdx + "' class='me-serie-row'>" +
             "<div id='serie-num-" + ejIdx + "-" + sIdx + "' class='me-serie-num" + (serie.done?" done":"") + "'>" + (sIdx+1) + "</div>" +
             // Reps
             "<div class='me-val-ctrl'>" +
-              "<div class='me-val-label'>Reps</div>" +
+              "<div class='me-val-label'>" + (esTiempo(ej) ? "Seg" : "Reps") + "</div>" +
               "<div class='me-val-row'>" +
                 "<button class='me-val-btn' onclick='window._cambiarVal(" + ejIdx + "," + sIdx + ",\"reps\",-1)'>−</button>" +
                 "<input id='reps-" + ejIdx + "-" + sIdx + "' class='me-val-num' inputmode='numeric' aria-label='Repeticiones, serie " + (sIdx+1) + "' value='" + (serie.reps||0) + "' onfocus='this.select()' onchange='window._escribirVal(" + ejIdx + "," + sIdx + ",\"reps\",this)'>" +
@@ -690,19 +709,19 @@
       // Botón grabar técnica
       var ejKeyEsc = (ej.id||ej.nombre||"").replace(/'/g,"").replace(/"/g,"");
       var ejNombreEsc = (ej.nombre||"").replace(/'/g,"").replace(/"/g,"");
-      html += "<button onclick=\"window._grabarTecnica('" + ejKeyEsc + "','" + ejNombreEsc + "')\" " +
+      if((window.db.getGymInfo()||{}).whatsapp) html += "<button onclick=\"window._grabarTecnica('" + ejKeyEsc + "','" + ejNombreEsc + "')\" " +
         "style='width:100%;height:44px;background:rgba(255,69,58,0.08);border:1px solid rgba(255,69,58,0.2);border-radius:12px;" +
         "color:#FF6B5B;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;margin-top:8px;" +
         "display:flex;align-items:center;justify-content:center;gap:8px;'>" +
         "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5'><path d='M23 7l-7 5 7 5V7z'/><rect x='1' y='5' width='15' height='14' rx='2'/></svg>" +
-        "Grabar mi técnica para el coach" +
+        "Enviar mi técnica al coach" +
       "</button>";
 
       html += "</div></div>"; // cierre body + card
     });
 
     html += "<div style='padding:0 20px 16px;'>" +
-      "<button onclick='window._finalizarEntreno()' style='width:100%;height:52px;background:#1C1C1E;color:#C8E000;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;'>Finalizar entrenamiento</button>" +
+      "<button onclick='window._finalizarEntreno()' style='width:100%;height:52px;background:#1D1F1B;color:#C8E000;border:none;border-radius:50px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;'>Finalizar entrenamiento</button>" +
     "</div>";
 
     page().innerHTML = html;
@@ -757,6 +776,7 @@
     var serie = (_workout.seriesData[clave]||[])[sIdx];
     if(!serie) return;
     serie.done = !serie.done;
+    window.Crono.audio();
     // El peso recién usado pasa a las series que aún están en cero
     if(serie.done && serie.kg) _workout.seriesData[clave].forEach(function(s, i){
       if(i > sIdx && !s.done && !s.kg) ponerVal(ejIdx, i, "kg", kgAVista(serie.kg));
@@ -781,62 +801,58 @@
     if(progreso) progreso.textContent = listos + "/" + _workout.claves.length;
 
     // Tras la última serie de todas ya no hay nada que descansar
-    if(serie.done && listos < _workout.claves.length) mostrarDescanso(descansoSeg||90);
+    if(serie.done && listos < _workout.claves.length) mostrarDescanso(descansoSeg||90, ejIdx);
+    // Ejercicio completo: se cierra y se abre el siguiente
+    if(serie.done && ok) pasarAlSiguiente(ejIdx);
   };
-
-  function mostrarDescanso(seg){
-    clearInterval(window._descansoInterval);
-    var previo = document.getElementById("descanso-overlay");
-    if(previo) previo.remove();
-
-    var fin = Date.now() + seg*1000, circ = 2*Math.PI*54, ctx = null;
-    // El audio solo se permite si nace de un toque: se prepara ahora
-    try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
-    var overlay = document.createElement("div");
-    overlay.className = "descanso-overlay";
-    overlay.id = "descanso-overlay";
-    var btn = "background:rgba(255,255,255,0.1);border:none;color:#FFF;border-radius:50px;height:48px;padding:0 22px;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;";
-    overlay.innerHTML =
-      "<div style='text-align:center;' role='timer' aria-label='Descanso'>" +
-        "<div style='font-size:15px;font-weight:600;color:rgba(255,255,255,0.65);margin-bottom:20px;'>Descanso</div>" +
-        '<svg width="170" height="170" viewBox="0 0 130 130">' +
-          '<circle cx="65" cy="65" r="54" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="6"/>' +
-          '<circle id="descanso-arco" cx="65" cy="65" r="54" fill="none" stroke="#C8E000" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" transform="rotate(-90 65 65)" style="transition:stroke-dashoffset .3s linear;"/>' +
-          '<text id="descanso-num" x="65" y="75" text-anchor="middle" font-family="Space Mono,monospace" font-size="30" font-weight="700" fill="#FFFFFF"></text>' +
-        '</svg>' +
-        "<div style='margin-top:24px;display:flex;gap:10px;justify-content:center;'>" +
-          "<button id='descanso-mas' style='" + btn + "'>+15 s</button>" +
-          "<button id='descanso-saltar' style='" + btn + "'>Saltar</button>" +
-        "</div>" +
-      "</div>";
-    document.body.appendChild(overlay);
-
-    function cerrar(){ clearInterval(window._descansoInterval); overlay.remove(); if(ctx) setTimeout(function(){ ctx.close(); }, 900); }
-    document.getElementById("descanso-mas").addEventListener("click", function(){ fin += 15000; seg += 15; pintar(); });
-    document.getElementById("descanso-saltar").addEventListener("click", cerrar);
-
-    function pintar(){
-      var t = Math.max(0, Math.ceil((fin - Date.now())/1000));
-      document.getElementById("descanso-num").textContent = t > 59 ? Math.floor(t/60) + ":" + pad2(t%60) : t;
-      document.getElementById("descanso-arco").setAttribute("stroke-dashoffset", (circ*(1 - t/seg)).toFixed(1));
-      if(t > 0) return;
-      if(ctx) try{
-        [880,880,1100].forEach(function(freq, i){
-          var osc = ctx.createOscillator();
-          osc.frequency.value = freq;
-          osc.connect(ctx.destination);
-          osc.start(ctx.currentTime + i*0.15);
-          osc.stop(ctx.currentTime + i*0.15 + 0.12);
-        });
-      }catch(e){}
-      if(navigator.vibrate) navigator.vibrate([100,50,100,50,200]);
-      cerrar();
-    }
-    pintar();
-    window._descansoInterval = setInterval(pintar, 250);
+  function pasarAlSiguiente(ejIdx){
+    var n = _workout.claves.findIndex(function(c, i){ return i > ejIdx && !completo(c); });
+    if(n < 0) n = _workout.claves.findIndex(function(c){ return !completo(c); });
+    if(n < 0) return;
+    var a = document.getElementById("series-card-" + ejIdx), b = document.getElementById("series-card-" + n);
+    if(a && a.style.display === "block") window._toggleEjCard(ejIdx);
+    if(b && b.style.display !== "block") window._toggleEjCard(n);
+    var c = document.getElementById("ej-card-" + n); if(c) c.scrollIntoView({ block:"start" });
   }
 
+  // Qué viene después del descanso
+  function loQueSigue(ejIdx){
+    for(var k=0; k<_workout.claves.length; k++){
+      var i = (ejIdx + k) % _workout.claves.length, l = _workout.seriesData[_workout.claves[i]] || [], n = l.findIndex(function(x){ return !x.done; });
+      if(n < 0) continue;
+      var ej = _workout.ejercicios[i], x = l[n];
+      return "Sigue<b>" + ej.nombre + "</b>Serie " + (n+1) + " de " + l.length + ", " + x.reps + (esTiempo(ej) ? " segundos" : " repeticiones") + (x.kg ? " con " + kgAVista(x.kg) + " " + unidad() : "");
+    }
+    return "";
+  }
+  function esTiempo(ej){ return /seg/i.test(ej.repeticiones || ""); }
+
+  function mostrarDescanso(seg, ejIdx){
+    window.Crono.abrir({ titulo:"Descanso", aviso:"Terminó tu descanso", seg:seg, sigue:loQueSigue(ejIdx||0), tipo:"descanso" });
+  }
+  // Ejercicios por tiempo: 5 segundos para acomodarse, luego la serie, y se marca sola
+  window._cronoSerie = function(ejIdx){
+    var l = _workout.seriesData[_workout.claves[ejIdx]] || [], n = l.findIndex(function(x){ return !x.done; }), ej = _workout.ejercicios[ejIdx];
+    if(n < 0){ window.mostrarToast("Ya completaste este ejercicio"); return; }
+    window.Crono.audio();
+    window.Crono.abrir({ titulo:"Prepárate", seg:5, sigue:"<b>" + ej.nombre + "</b>Serie " + (n+1) + " de " + l.length, tipo:"previo" }, function(){ correrSerie(ejIdx, n, {}); });
+  };
+  function correrSerie(ejIdx, n, g){
+    var ej = _workout.ejercicios[ejIdx], l = _workout.seriesData[_workout.claves[ejIdx]];
+    window.Crono.abrir({ titulo:ej.nombre, aviso:"Serie terminada", seg:g.seg || l[n].reps || 20, fin:g.fin, pausado:g.pausado, sigue:"Serie " + (n+1) + " de " + l.length, tipo:"serie", datos:[ejIdx, n] },
+      function(ok){ if(ok && !l[n].done) window._marcarSerie(ejIdx, n, ej.descanso_seg||90); });
+  }
+  function retomarCrono(){
+    var g = window.Crono.pendiente();
+    if(!g || !_workout.cronInterval || document.getElementById("crono")) return;
+    if(g.tipo === "descanso") window.Crono.abrir(g);
+    if(g.tipo === "serie") correrSerie(g.datos[0], g.datos[1], g);
+  }
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden && _workout.cronInterval) window.Crono.encendida(true); });
+
   function pararCron(){
+    window.Crono.quitar();
+    window.Crono.encendida(false);
     if(_workout.cronInterval) clearInterval(_workout.cronInterval);
     _workout.cronInterval = null;
   }
@@ -854,7 +870,6 @@
       modal2.className = "modal-celebracion";
       modal2.innerHTML =
         "<div class='mc-card' style='text-align:center;'>" +
-          "<div style='font-size:44px;margin-bottom:12px;'>⚠️</div>" +
           "<h2 style='margin-bottom:8px;'>Ejercicios pendientes</h2>" +
           "<div style='font-size:13px;color:var(--text-muted);margin-bottom:16px;line-height:1.5;'>" +
             "Faltan <strong>" + ejsIncompletos.length + " ejercicio" + (ejsIncompletos.length > 1 ? "s" : "") + "</strong> por completar:<br>" +
@@ -1019,11 +1034,13 @@
     // Si hay un entrenamiento activo, regresar a él en vez de mostrar la lista
     if(_workout.cronInterval && _workout.diaRutina){
       renderModoEntreno(_workout.diaRutina, _workout.rutina);
+      retomarCrono();
       return;
     }
     if(recuperarBorrador()){
       renderModoEntreno(_workout.diaRutina, _workout.rutina);
       window.mostrarToast("Seguimos donde lo dejaste");
+      retomarCrono();
       return;
     }
     state.weekOffset = 0;
@@ -1054,7 +1071,7 @@
     var alumnoId = window.db.getAlumnoActual();
     var alumno = window.db.getAlumnoPorId(alumnoId);
     var gymInfo = window.db.getGymInfo();
-    window.mostrarToast("📹 Preparando tu video...");
+    window.mostrarToast("Preparando tu video...");
     var videos = window.db.getDato(alumnoId,"videos_tecnica")||[];
     var nuevoVideo = {
       id: "vid_" + Date.now(), ejercicio: nombreEjercicio,
@@ -1074,7 +1091,6 @@
     var nombreEsc = (nombreEjercicio||"").replace(/'/g,"\\'");
     modal.innerHTML =
       '<div style="width:100%;max-width:400px;background:#141414;border-radius:20px;padding:24px;text-align:center;">' +
-        '<div style="font-size:40px;margin-bottom:12px;">📹</div>' +
         '<div style="font-size:18px;font-weight:700;color:#FFF;margin-bottom:6px;">Video listo</div>' +
         '<div style="font-size:13px;color:rgba(255,255,255,0.5);margin-bottom:20px;">Técnica de "' + nombreEjercicio + '"</div>' +
         '<video src="' + videoURL + '" style="width:100%;border-radius:12px;margin-bottom:20px;max-height:240px;" controls playsinline></video>' +
@@ -1089,7 +1105,7 @@
     document.getElementById("btn-cerrar-tecnica").addEventListener("click", function(){ modal.remove(); });
     document.getElementById("btn-enviar-tecnica-wa").addEventListener("click", function(){
       var wa = (gymInfo && gymInfo.whatsapp ? gymInfo.whatsapp : "").replace(/[^0-9]/g,"");
-      if(!wa){ window.mostrarToast("Tu coach no tiene WhatsApp configurado"); return; }
+      if(!wa){ window.mostrarToast("No hay un WhatsApp configurado"); return; }
       var alumnoNombre = alumno ? alumno.nombre : "tu alumno";
       var mensaje = "🎥 *Revisión de técnica*\n\nHola, soy " + alumnoNombre + ".\nAcabo de hacer \"" + nombreEjercicio + "\" y quiero que revises mi técnica.\n\n_Te adjunto el video desde mi galería ahora mismo._";
       window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(mensaje), "_blank");

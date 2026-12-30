@@ -43,7 +43,7 @@
         renderFila("Nombre", "ed-nombre", "text", alumno.nombre, "Tu nombre") +
         renderFila("Altura (cm)", "ed-altura", "number", alumno.altura || alumno.altura_cm || "", "167") +
         renderFila("Edad (años)", "ed-edad", "number", alumno.edad || "", "19") +
-        "<div style='padding:12px 16px 4px;'>" +
+        "<div style='padding:12px 16px 4px;" + (alumno.auto ? "display:none" : "") + "'>" +
           "<div style='font-size:13px;font-weight:600;color:var(--text-muted);margin-bottom:6px;'>Objetivo</div>" +
           "<div id='ed-objetivo-opts' style='display:flex;gap:8px;flex-wrap:wrap;'>" +
             [["perdida_grasa","Perder grasa"],["ganancia_muscular","Ganar músculo"],["mantenimiento","Mantenerme"]].map(function(par){

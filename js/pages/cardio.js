@@ -89,7 +89,7 @@
 
     // Resumen hoy
     html += '<div style="margin:0 20px 16px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:24px;text-align:center;box-shadow:var(--shadow-card);">' +
-      '<div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">👟 Pasos hoy</div>' +
+      '<div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Pasos hoy</div>' +
       '<div id="pasos-hoy-display" style="font-size:52px;font-weight:900;color:var(--accent-text);letter-spacing:-2px;line-height:1;">' + pasosHoy.toLocaleString("es") + '</div>' +
       '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Meta: ' + meta.toLocaleString("es") + ' pasos · ' + pctObj + '%</div>' +
       '<div style="background:var(--surface3);border-radius:99px;height:8px;margin:14px 0 0;overflow:hidden;">' +
@@ -103,10 +103,16 @@
     html += renderResumenUltimos7();
     html += '</div>';
 
+    // iPhone: el atajo manda los datos de Salud (Apple no deja que una página los lea)
+    var atajo = (window.FITAPP_CONFIG||{}).ATAJO_IPHONE, iphone = /iPhone/.test(navigator.userAgent);
+    if(atajo && iphone) html += '<div class="cs"><b>Conecta Salud</b><p>Tus pasos, sueño y calorías llegan solos, sin escribirlos.</p>' +
+      '<ol><li>Copia tu clave.</li><li>Agrega el atajo y pégala.</li><li>En Atajos, en Automatización, ponlo cada día a las 21:00, sin confirmar.</li></ol>' +
+      '<button id="cs-clave">Copiar mi clave</button><a href="' + atajo + '" target="_blank" rel="noopener">Agregar el atajo</a></div>';
+
     // Registro manual
     html += '<div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;margin:0 20px 12px;">' +
       '<div style="font-size:15px;font-weight:700;color:var(--text);margin-bottom:4px;">Registrar pasos manualmente</div>' +
-      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Copia el número desde Salud (iPhone) o Google Fit</div>' +
+      '<div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Copia el número desde Salud (iPhone) o Samsung Health</div>' +
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
         '<input id="pasos-input" type="number" inputmode="numeric" placeholder="0" style="flex:1;height:56px;background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:0 16px;color:var(--text);font-size:28px;font-weight:800;font-family:inherit;text-align:center;box-sizing:border-box;">' +
         '<span style="font-size:13px;color:var(--text-muted);flex-shrink:0;">pasos</span>' +
@@ -129,6 +135,13 @@
     html += '</div>';
     document.getElementById("page-cardio").innerHTML = html;
 
+    var cs = document.getElementById("cs-clave"), claveLista = null;
+    if(cs) cs.addEventListener("click", function(){
+      // iPhone solo deja copiar justo después de un toque: primero se pide, luego se copia
+      if(claveLista){ navigator.clipboard.writeText(claveLista).then(function(){ window.mostrarToast("Clave copiada"); }, function(){ window.prompt("Copia tu clave", claveLista); }); return; }
+      cs.disabled = true;
+      window.db.claveSalud().then(function(c){ claveLista = c; cs.textContent = "Toca otra vez para copiarla"; }, function(){ window.mostrarToast("No se pudo. Revisa tu internet."); }).then(function(){ cs.disabled = false; });
+    });
     document.getElementById("btn-guardar-pasos").addEventListener("click", function(){
       var v = parseInt(document.getElementById("pasos-input").value, 10);
       if(!(v > 0 && v <= 100000)){ window.mostrarToast("Escribe un número de pasos válido"); return; }
@@ -150,7 +163,7 @@
       _cardio.pasosBase = getPasosHoy();
       _cardio.ultimoPaso = 0; _cardio.inicio = Date.now();
       var btn = document.getElementById("btn-toggle-cardio");
-      if(btn){ btn.textContent = "⏸ Detener conteo"; btn.style.background = "#FF453A"; btn.style.color = "#FFF"; }
+      if(btn){ btn.textContent = "Detener conteo"; btn.style.background = "#FF453A"; btn.style.color = "#FFF"; }
       window.addEventListener("devicemotion", _handleMotion);
       if(navigator.vibrate) navigator.vibrate(100);
     }
@@ -159,10 +172,10 @@
       DeviceMotionEvent.requestPermission().then(function(r){
         if(r === "granted"){
           var info = document.getElementById("sensor-info");
-          if(info){ info.textContent = "✅ Sensor de movimiento activo"; info.style.color = "rgba(48,209,88,0.7)"; }
+          if(info){ info.textContent = "Sensor de movimiento activo"; info.style.color = "rgba(48,209,88,0.7)"; }
           activar();
         } else {
-          window.mostrarToast && window.mostrarToast("⚠️ Permiso denegado. Ve a Ajustes → Safari → Movimiento y orientación.");
+          window.mostrarToast && window.mostrarToast("Permiso denegado. Ve a Ajustes → Safari → Movimiento y orientación.");
         }
       }).catch(function(){ activar(); });
     } else if(window.DeviceMotionEvent){

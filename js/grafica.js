@@ -5,7 +5,7 @@
   "use strict";
   var MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   var OSCURO = { texto:"#A6A6A6", fuerte:"#FFFFFF", rejilla:"rgba(255,255,255,.09)", fondo:"#141414", trazo:"#C8E000", area:"#C8E000", ref:"#8A8A8A", globo:"#262626" };
-  var CLARO  = { texto:"#636366", fuerte:"#1C1C1E", rejilla:"rgba(0,0,0,.08)", fondo:"#FFFFFF", trazo:"#5A8000", area:"#C8E000", ref:"#8E8E93", globo:"#1C1C1E" };
+  var CLARO  = { texto:"#565A52", fuerte:"#1D1F1B", rejilla:"rgba(29,31,27,.09)", fondo:"#FBFBF9", trazo:"#6F8C00", area:"#C8E000", ref:"#62665E", globo:"#1D1F1B" };
 
   // pts: [[x,y],…] con x creciente → camino SVG
   function curva(p){

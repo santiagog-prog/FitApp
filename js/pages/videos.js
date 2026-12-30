@@ -97,7 +97,7 @@
     var videosRec = gymInfo.videos_recetas || [];
 
     var html = "<div style='padding-top:8px;padding-bottom:20px;'>";
-    html += renderSeccion("Técnica de ejercicios",  "Cómo hacer bien cada movimiento",   videosEj,  "Tu coach aún no ha añadido videos. Pídele que los agregue.");
+    html += renderSeccion("Técnica de ejercicios",  "Cómo hacer bien cada movimiento",   videosEj,  "Aún no hay videos.");
     if(videosEdu.length) html += renderSeccion("Aprende",                "Nutrición, progreso y hábitos",      videosEdu, "Próximamente videos educativos de tu coach.");
     if(videosRec.length) html += renderSeccion("Recetas fit",            "Hamburguesas, pizzas y snacks sanos",videosRec, "Próximamente recetas.");
     html += "</div>";

@@ -111,9 +111,9 @@
             '<div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px;">' + r.fecha + '</div>' +
             '<div style="font-size:15px;font-weight:700;color:var(--text);">' + (r.sesion_nombre || r.nombre_sesion || "Sesión") + '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">' +
-              '<span style="font-size:11px;color:var(--text-muted);">⏱ ' + (r.duracion_min || 0) + ' min</span>' +
+              '<span style="font-size:11px;color:var(--text-muted);">' + (r.duracion_min || 0) + ' min</span>' +
               '<span style="font-size:11px;color:var(--text-muted);">·</span>' +
-              '<span style="font-size:11px;color:var(--text-muted);">🏋️ ' + (r.ejercicios_completados || 0) + ' ejercicios</span>' +
+              '<span style="font-size:11px;color:var(--text-muted);">' + (r.ejercicios_completados || 0) + ' ejercicios</span>' +
             '</div>' +
           '</div>' +
           '<div style="font-size:24px;line-height:1;">' + (emojis[(r.sensacion || 3) - 1] || emojis[2]) + '</div>' +
@@ -147,14 +147,14 @@
     var rachaVal = window.db.calcularRacha(alumno.id);
     html += "<div style='display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 20px 20px;'>" +
       chip(regsMes.length, "Este mes", "📅", "#C8E000") +
-      chip(rachaVal, rachaVal === 1 ? "Entreno en racha" : "Entrenos en racha", "🔥", "#FF9F0A") +
-      chip(Math.floor(horasTotal / 60) + "h " + (horasTotal % 60) + "m", "Horas totales", "⏱️", "#60A5FA") +
-      chip(registros.length, "Entrenamientos", "🏋️", "#A78BFA") +
+      chip(rachaVal, rachaVal === 1 ? "Entreno en racha" : "Entrenos en racha", "", "#FF9F0A") +
+      chip(Math.floor(horasTotal / 60) + "h " + (horasTotal % 60) + "m", "Horas totales", "", "#60A5FA") +
+      chip(registros.length, "Entrenamientos", "", "#A78BFA") +
     "</div>";
 
     // Botón fotos
     html += "<div style='padding:0 20px 16px;'>" +
-      "<button id='btn-ir-fotos-evo' style='width:100%;height:44px;background:rgba(200,224,0,0.08);color:var(--accent-text);border:1px solid rgba(200,224,0,0.2);border-radius:50px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;'>📸 Ver fotos de progreso</button>" +
+      "<button id='btn-ir-fotos-evo' style='width:100%;height:44px;background:rgba(200,224,0,0.08);color:var(--accent-text);border:1px solid rgba(200,224,0,0.2);border-radius:50px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;'>Ver fotos de progreso</button>" +
     "</div>";
 
     // Sección peso con toggle kg/lbs
@@ -237,7 +237,7 @@
     // Medidas
     html += "<div style='padding:16px 20px 10px;'>" +
       "<div style='font-size:18px;font-weight:700;color:var(--text);margin-bottom:10px;'>Medidas corporales</div>" +
-      "<button id='btn-medidas' style='width:100%;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:50px;color:var(--text-muted);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;'>📏 Registrar mis medidas</button>" +
+      "<button id='btn-medidas' style='width:100%;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:50px;color:var(--text-muted);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;'>Registrar mis medidas</button>" +
     "</div>";
 
     if(medidas.length){
@@ -302,8 +302,7 @@
   };
 
   function chip(val, label, icon, color){
-    return '<div style="background:var(--surface2);border-radius:18px;padding:18px 16px;border:1px solid var(--border);box-shadow:var(--shadow-card);position:relative;overflow:hidden;">' +
-      '<div style="position:absolute;top:-10px;right:-6px;font-size:42px;opacity:.07;">' + icon + '</div>' +
+    return '<div style="background:var(--surface);border-radius:20px;padding:18px 16px;border:1px solid var(--border);box-shadow:var(--shadow-card);position:relative;overflow:hidden;">' +
       '<div style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">' + label + '</div>' +
       '<div style="font-size:26px;font-weight:900;color:var(--text);letter-spacing:-.5px;line-height:1;">' + val + '</div>' +
     '</div>';
@@ -322,7 +321,7 @@
     }).join("");
     modal.innerHTML =
       '<div class="mc-card" style="max-height:80vh;overflow-y:auto;text-align:left;">' +
-        '<h2 style="text-align:center;margin-bottom:16px;color:var(--text);">📏 Mis medidas</h2>' +
+        '<h2 style="text-align:center;margin-bottom:16px;color:var(--text);">Mis medidas</h2>' +
         inputs +
         '<button class="pill-btn" id="guardar-medidas" style="margin-top:10px;">Guardar medidas</button>' +
       '</div>';

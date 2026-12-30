@@ -162,7 +162,7 @@
         .then(function(){ return true; },function(e){
           if(e.codigo!=="rechazado") throw e;
           console.error("[db] rechazado",op.t,e.message);
-          aviso("⚠️ Un cambio no se pudo guardar. Avísale a tu coach.");
+          aviso("Un cambio no se pudo guardar.");
           return true;
         }).then(function(){
           lsSet(k,(lsGet(k)||[]).filter(function(x){ return x.n!==op.n; }));
@@ -300,6 +300,12 @@
   function mezclar(lista, alumnoId){
     return function(filas){ C[lista]=C[lista].filter(function(x){ return x.alumno_id!==alumnoId; }).concat(filas); };
   }
+  // Sesión anónima del teléfono: reutiliza la que haya o abre una nueva
+  function sesionAlumno(){
+    var s=lsGet("auth");
+    function nueva(){ return authPost("/signup",{data:{}}).then(function(d){ guardarAuth(d,"alumno"); }); }
+    return (s&&s.rol==="alumno") ? token().catch(function(e){ if(e.codigo==="sin_sesion") return nueva(); throw e; }) : nueva();
+  }
   function de(lista, alumnoId){ return alumnoId?lista.filter(function(x){ return x.alumno_id===alumnoId; }):lista.slice(); }
 
   // ════════════════════════════════════════════════════════════
@@ -321,10 +327,7 @@
     rolSesion: function(){ var s=lsGet("auth"); return s?s.rol:null; },
     // Devuelve el id del alumno, o null si el código no existe o está pausado
     entrarConCodigo: function(codigo){
-      var s=lsGet("auth");
-      var listo=(s&&s.rol==="alumno") ? token().catch(function(e){ if(e.codigo==="sin_sesion") return nueva(); throw e; }) : nueva();
-      function nueva(){ return authPost("/signup",{data:{}}).then(function(d){ guardarAuth(d,"alumno"); }); }
-      return listo.then(function(){ return req(BASE+"/rpc/canjear_codigo",{method:"POST",body:JSON.stringify({p_codigo:codigo})}); })
+      return sesionAlumno().then(function(){ return req(BASE+"/rpc/canjear_codigo",{method:"POST",body:JSON.stringify({p_codigo:codigo})}); })
         .then(function(id){ if(id){ lsSet("alumno_actual",id); enviarCola(); } return id||null; });
     },
     entrarCoach: function(email, clave){
@@ -334,6 +337,24 @@
       }).then(function(si){ if(!si){ lsDel("auth"); throw fallo("rechazado","Esta cuenta no es de coach"); } });
     },
     // "Quiero empezar": se resuelve SOLO si la solicitud llegó de verdad
+    // Crea (o rehace) el plan de quien está usando el teléfono. Devuelve {id, codigo}
+    crearMiPlan: function(nombre, perfil, rutina, plan, intake){
+      return sesionAlumno().then(function(){
+        return req(BASE+"/rpc/crear_mi_plan",{method:"POST",body:JSON.stringify({p_nombre:nombre,p_perfil:perfil,p_rutina:rutina,p_plan:plan,p_intake:intake,p_fecha:fechaHoy()})});
+      }).then(function(x){ if(!x||!x.id) throw fallo("rechazado"); lsSet("alumno_actual",x.id); return x; });
+    },
+    claveSalud: function(){ return req(BASE+"/rpc/crear_clave_salud",{method:"POST",body:"{}"}); },
+    traerSalud: function(){
+      var id=window.ALUMNO_ID, f=fechaHoy();
+      return req(BASE+"/progreso_diario?select=pasos,sueno_h,calorias_activas&alumno_id=eq."+encodeURIComponent(id)+"&fecha=eq."+f,{method:"GET"}).then(function(l){
+        var n=l&&l[0]; if(!n) return null;
+        var d=window.db.getProgresoDiario(id,f);
+        ["pasos","sueno_h","calorias_activas"].forEach(function(k){ if(+n[k]>(+d[k]||0)) d[k]=+n[k]; });
+        return d;
+      });
+    },
+    preguntar: function(texto, sobre){ return req(BASE+"/rpc/preguntar",{method:"POST",body:JSON.stringify({p_texto:texto,p_sobre:sobre||null})}); },
+    getPreguntas: function(){ return req(BASE+"/preguntas?select=id,texto,respuesta&order=id.desc&limit=20",{method:"GET"}).then(function(r){ return r||[]; }); },
     enviarSolicitud: function(nombre, whatsapp, datos){
       if(!SUPABASE_URL) return Promise.reject(fallo("sin_config"));
       return fetch(BASE+"/solicitudes",{ method:"POST",
