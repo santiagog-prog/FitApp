@@ -261,14 +261,17 @@
   }
 
   // Texto de progresión: compara con la sesión anterior del mismo día
+  var PAUSA = 28; // días sin entrenar a partir de los cuales se baja el peso
+  function diasDesde(f){ return Math.round((new Date() - new Date(f + "T12:00")) / 86400000); }
   function notaProgresion(diaRutina, registros){
     var prevReg = registros.slice().reverse().find(function(r){
       return r.dia_numero === diaRutina.numero || r.sesion_nombre === diaRutina.nombre;
     });
     if(!prevReg) return "Primera vez. Anota lo que hagas y la próxima te decimos cuánto subir.";
-    var fechaPrev = new Date(prevReg.fecha+"T12:00");
-    var dias = Math.round((new Date() - fechaPrev) / 86400000);
+    var dias = diasDesde(prevReg.fecha);
     var cuando = dias <= 0 ? "hoy" : dias === 1 ? "ayer" : "hace " + dias + " días";
+    if(dias > PAUSA) return "Vuelves después de " + dias + " días. Hoy empieza con un 30 % menos de peso y termina cada serie con fuerzas de sobra.";
+    if(dias > 14) return "Última vez (" + cuando + "): repite el mismo peso, sin subir todavía.";
     return "Última vez (" + cuando + "): mantén la misma carga y busca 1-2 repeticiones más, o sube ligeramente el peso si te sentiste cómodo.";
   }
 
@@ -380,13 +383,7 @@
           "</div>" +
           // Cuerpo expandible (oculto por defecto)
           "<div id='body-" + cardId + "' style='display:none;padding:0 16px 16px;'>" +
-            // Animación grande — canvas 60fps
-            (propio ? renderBotonVideo(ej) : window.getEjercicioAnimHTML ? (function(){
-              var uid3 = "body-anim-" + cardId;
-              return "<div style='width:100%;height:200px;border-radius:14px;background:linear-gradient(135deg,rgba(var(--accent-rgb),0.06),var(--surface2));margin-bottom:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;'>" +
-                window.getEjercicioAnimHTML(ej.nombre, uid3) +
-              "</div>";
-            })() : "") +
+            renderBotonVideo(ej) +
             // Técnica
             (tecnica ? (
               "<div style='font-size:11px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;'>Cómo hacerlo</div>" +
@@ -470,21 +467,25 @@
     diaRutina.ejercicios.forEach(function(ej, i){
       var key = _workout.claves[i];
       var prev = Array.isArray(prevEjData[key]) ? prevEjData[key].filter(function(s){ return s.done !== false; }) : [];
+      var fPrev = prev.length ? prevReg.fecha : "";
       _workout.seriesData[key] = [];
       // Mismo ejercicio en otro día (o de un plan anterior): también sirve de referencia
       if(!prev.length) registros.slice().reverse().some(function(r){
         var s = r.series_data && r.series_data[key];
         prev = Array.isArray(s) ? s.filter(function(x){ return x.done !== false; }) : [];
+        if(prev.length) fPrev = r.fecha;
         return prev.length;
       });
       _workout.historialPrev[key] = prev;
       var sug = window.FITAPP_GEN ? window.FITAPP_GEN.siguiente(ej, prev) : null;
-      _workout.consejo[key] = sug ? sug.texto : ej.con_peso ? "Empieza liviano: que te sobren 2 o 3 repeticiones." : "";
+      var vuelve = !!fPrev && diasDesde(fPrev) > PAUSA, baja = function(k){ return vuelve && k ? Math.max(1, k >= 10 ? Math.round(k * .7 / 2.5) * 2.5 : Math.round(k * .7)) : k; };
+      if(vuelve) sug = null; // tras una pausa larga no se sube: se retoma más liviano
+      _workout.consejo[key] = vuelve ? (prev.some(function(x){ return +x.kg; }) ? "Vuelves de una pausa: hoy un 30 % menos de peso." : "Vuelves de una pausa: hoy sin llegar al límite.") : sug ? sug.texto : ej.con_peso ? "Empieza liviano: que te sobren 2 o 3 repeticiones." : "";
       for(var s=0; s<(ej.series||3); s++){
         var prevSerie = prev[s] || {};
         _workout.seriesData[key].push({
           reps: sug ? sug.reps : prevSerie.reps || parseInt(ej.repeticiones) || 0,
-          kg:   sug ? sug.kg : +prevSerie.kg || +ej.peso_sugerido || 0,
+          kg:   sug ? sug.kg : baja(+prevSerie.kg) || +ej.peso_sugerido || 0,
           done: false
         });
       }
@@ -885,13 +886,6 @@
     if(foto){
       return "<div" + (cls ? " class='" + cls + "'" : " style='" + wrapStyle + "'") + ">" +
         "<img src='" + foto + "' style='width:100%;height:100%;object-fit:cover;" + (cls ? "" : "border-radius:12px;") + "'>" +
-      "</div>";
-    }
-    // Canvas animation thumbnail
-    var uid2 = "th-" + Math.random().toString(36).slice(2,8);
-    if(window.getEjercicioAnimHTML && !window.Tecnica.de(ej.nombre)){
-      return "<div" + (cls ? " class='" + cls + "'" : " style='" + wrapStyle + "'") + ">" +
-        window.getEjercicioAnimHTML(ej.nombre, uid2) +
       "</div>";
     }
     return "<div" + (cls ? " class='" + cls + "'" : " style='" + wrapStyle + "'") + ">" +

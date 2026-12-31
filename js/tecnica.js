@@ -60,11 +60,26 @@
     "Perro pájaro":["Abdomen","Glúteos","En cuatro apoyos, espalda recta.","Estira un brazo y la pierna contraria. Aguanta 2 segundos.","Vuelve y cambia de lado.","Girar la cadera."],
     "Plancha lateral":["Abdomen","","De lado, codo bajo el hombro.","Sube la cadera hasta quedar en línea recta.","Aguanta y cambia de lado.","Dejar caer la cadera."],
     "Elevación de rodillas colgado":["Abdomen","","Cuélgate de la barra con los hombros firmes.","Sube las rodillas hacia el pecho.","Baja lento sin columpiarte.","Balancear el cuerpo."],
-    "Elevación de talones":["Pantorrillas","","Puntas de los pies en el borde de un escalón.","Sube todo lo que puedas y aguanta un segundo.","Baja lento, talón por debajo del escalón.","Rebotar abajo."]
+    "Elevación de talones":["Pantorrillas","","Puntas de los pies en el borde de un escalón.","Sube todo lo que puedas y aguanta un segundo.","Baja lento, talón por debajo del escalón.","Rebotar abajo."],
+    "Press horizontal en máquina":["Pecho","Tríceps","Espalda pegada al respaldo y agarres a la altura del pecho.","Empuja al frente sin trabar los codos.","Vuelve lento hasta sentir estirado el pecho.","Despegar la espalda del respaldo."],
+    "Aperturas con mancuernas":["Pecho","Hombros","Boca arriba en el banco, mancuernas arriba y codos apenas doblados.","Abre los brazos en arco hasta la altura del pecho.","Cierra como si abrazaras un árbol.","Bajar más allá de donde el hombro está cómodo."],
+    "Jalón neutro en polea":["Espalda","Bíceps","Muslos bajo el rodillo, palmas mirándose.","Lleva el agarre a la parte alta del pecho, codos hacia abajo.","Sube lento hasta estirar los brazos.","Echarte hacia atrás para ayudarte."],
+    "Jalón supino en polea":["Espalda","Bíceps","Muslos bajo el rodillo, palmas hacia ti y manos al ancho de los hombros.","Lleva la barra a la parte alta del pecho, codos pegados.","Sube lento hasta estirar los brazos.","Encoger los hombros al bajar."],
+    "Encogimiento de hombros en polea":["Espalda","","De pie frente a la polea baja, brazos estirados.","Sube los hombros hacia las orejas y aguanta un segundo.","Baja lento.","Girar los hombros o doblar los codos."],
+    "Face Pull":["Hombros","Espalda","Polea a la altura de la cara, brazos estirados al frente.","Lleva la cuerda hacia la cara, con los codos abiertos y altos.","Vuelve lento sin soltar la postura.","Echar el cuerpo hacia atrás."],
+    "Press militar con barra":["Hombros","Tríceps","De pie, barra a la altura de las clavículas y abdomen firme.","Empuja hacia arriba hasta estirar los brazos.","Baja lento a las clavículas.","Arquear la espalda baja."],
+    "Press militar sentado con mancuernas":["Hombros","Tríceps","Sentado con la espalda apoyada, mancuernas a la altura de los hombros.","Empuja hacia arriba hasta casi juntarlas.","Baja lento.","Despegar la espalda del respaldo."],
+    "Elevaciones frontales":["Hombros","","De pie, mancuernas delante de los muslos.","Sube los brazos al frente hasta la altura de los hombros.","Baja lento.","Balancear el cuerpo."],
+    "Fondos en máquina":["Tríceps","Pecho","Sentado, espalda apoyada y un agarre en cada mano.","Empuja hacia abajo hasta estirar los brazos.","Sube lento, codos hacia atrás.","Subir los hombros hacia las orejas."],
+    "Crunch en máquina":["Abdomen","","Espalda apoyada y manos en los agarres.","Dobla el tronco llevando las costillas hacia la cadera.","Vuelve lento sin soltar el peso.","Jalar con los brazos."],
+    "Elevación de piernas colgado":["Abdomen","","Cuélgate de la barra con los hombros firmes.","Sube las piernas casi estiradas hasta la altura de la cadera.","Baja lento sin columpiarte.","Balancear el cuerpo."],
+    "Gemelos en prensa":["Pantorrillas","","Puntas de los pies en el borde bajo de la plataforma, rodillas casi estiradas.","Empuja con las puntas y aguanta un segundo.","Vuelve lento hasta sentir estirada la pantorrilla.","Trabar las rodillas."],
+    "Cinta de correr":["Cardio","Cuádriceps y pantorrillas","Empieza caminando 3 minutos.","Sube la velocidad hasta un ritmo en que aún puedas hablar.","Baja la velocidad poco a poco para terminar.","Agarrarte de los apoyos todo el tiempo."],
+    "Bicicleta estática":["Cardio","Cuádriceps y pantorrillas","Ajusta el asiento: con el pedal abajo, la rodilla queda apenas doblada.","Pedalea parejo, a un ritmo en que aún puedas hablar.","Baja el ritmo los últimos 2 minutos.","Poner el asiento muy bajo."]
   };
-  var ORDEN = ["Pecho","Espalda","Hombros","Bíceps","Tríceps","Abdomen","Glúteos","Cuádriceps","Isquiotibiales","Pantorrillas"];
+  var ORDEN = ["Pecho","Espalda","Hombros","Bíceps","Tríceps","Abdomen","Glúteos","Cuádriceps","Isquiotibiales","Pantorrillas","Cardio"];
   var DONDE = { "Cuádriceps":"Muslo por delante", "Isquiotibiales":"Muslo por detrás" };
-  var QUIETO = { "Plancha":1, "Plancha lateral":1, "Superman":1, "Perro pájaro":1 };
+  var QUIETO = { "Plancha":1, "Plancha lateral":1, "Superman":1, "Perro pájaro":1, "Cinta de correr":1, "Bicicleta estática":1 };
 
   function de(nombre){
     var n = window.Demo && window.Demo.base ? window.Demo.base(nombre) : nombre, t = T[n]; if(!t) return null;

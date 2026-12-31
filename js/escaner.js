@@ -115,12 +115,15 @@
   // ── DATOS ──
   function n(x){ x = parseFloat(x); return isFinite(x) && x > 0 ? x : 0; }
   function mios(){ return window.db.getDato(window.ALUMNO_ID, "productos") || {}; }
+  function limpio(t){ return String(t || "").replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, "").trim(); }
   function arma(c, x){
     var u = x.nutriments || {}, cat = (x.categories_tags || []).join(" "), kcal = n(u["energy-kcal_100g"]) || n(u["energy_100g"])/4.184;
-    return { codigo:c, nombre:String(x.product_name_es || x.product_name || "").trim().slice(0, 80), marca:String(x.brands || "").split(",")[0].slice(0, 40), foto:/^https:\/\/images\.openfoodfacts\.org\//.test(x.image_front_small_url || "") ? x.image_front_small_url : "",
+    // Muchos registros no dicen que es bebida, y como comida saldría con mejor nota de la que merece: se mira también el nombre
+    var be = /en:beverages/.test(cat) && !/en:(milks|dairy-drinks)/.test(cat), tb = be ? null : bebidaDe(limpio(x.product_name_es || x.product_name) + " " + (x.brands || ""));
+    return { codigo:c, nombre:limpio(x.product_name_es || x.product_name).slice(0, 80), marca:String(x.brands || "").split(",")[0].slice(0, 40), foto:/^https:\/\/images\.openfoodfacts\.org\//.test(x.image_front_small_url || "") ? x.image_front_small_url : "",
       kcal:kcal, prot:n(u.proteins_100g), carb:n(u.carbohydrates_100g), azucar:n(u.sugars_100g), gras:n(u.fat_100g), sat:n(u["saturated-fat_100g"]), sal:n(u.salt_100g), fibra:n(u.fiber_100g), porcion:n(x.serving_quantity),
       falta:["energy-kcal_100g","sugars_100g","saturated-fat_100g","salt_100g"].filter(function(k){ return u[k] == null || u[k] === ""; }), cero:u["energy-kcal_100g"] === 0 || u["energy-kcal_100g"] === "0",
-      nota:x.nutriscore_grade, nova:+x.nova_group || 0, ing:String(x.ingredients_text_es || x.ingredients_text || "").slice(0, 1500), aler:x.allergens_tags || [], cat:cat, bebida:/en:beverages/.test(cat) && !/en:(milks|dairy-drinks)/.test(cat) };
+      nota:x.nutriscore_grade, nova:+x.nova_group || (tb ? tb[10] : 0), ing:String(x.ingredients_text_es || x.ingredients_text || "").slice(0, 1500), aler:x.allergens_tags || [], cat:cat, bebida:be || !!tb };
   }
   function busca(c){
     var g = mios()[c]; if(g) return Promise.resolve(g);
@@ -128,6 +131,114 @@
     return fetch(API + c + "?fields=" + CAMPOS, k ? { signal:k.signal } : {}).then(function(r){ clearTimeout(t); if(r.status === 404) return null; if(!r.ok) throw new Error("red"); return r.json(); }, function(e){ clearTimeout(t); throw e; })
       .then(function(d){ return d && d.status === 1 && d.product ? arma(c, d.product) : null; });
   }
+  // Por nombre, para lo que no sale por código. Primero lo de su país, que se saca de la zona horaria del teléfono: no pide permiso
+  var PAIS = { Guayaquil:"ecuador", Galapagos:"ecuador", Bogota:"colombia", Lima:"peru", La_Paz:"bolivia", Santiago:"chile", Caracas:"venezuela", Mexico_City:"mexico", Monterrey:"mexico", Tijuana:"mexico", Cancun:"mexico", Buenos_Aires:"argentina", Montevideo:"uruguay", Asuncion:"paraguay", Panama:"panama", Costa_Rica:"costa-rica", Guatemala:"guatemala", El_Salvador:"el-salvador", Tegucigalpa:"honduras", Managua:"nicaragua", Santo_Domingo:"dominican-republic", Madrid:"spain" };
+  var PRE = { ecuador:"786", colombia:"770", peru:"775", bolivia:"777", chile:"780", venezuela:"759", mexico:"750", argentina:"779", uruguay:"773", paraguay:"784", panama:"745", "costa-rica":"744", guatemala:"740", "el-salvador":"741", honduras:"742", nicaragua:"743", "dominican-republic":"746", spain:"84" };
+  function pais(){ try { return PAIS[Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()] || ""; } catch(e){ return ""; } }
+  function pide(q){
+    var k = window.AbortController ? new AbortController() : null, t = setTimeout(function(){ if(k) k.abort(); }, 12000);
+    return fetch("https://search.openfoodfacts.org/search?page_size=24&langs=es,en&fields=code,product_name,product_name_es,brands,quantity,image_front_small_url,nutriments&q=" + encodeURIComponent(q), k ? { signal:k.signal } : {})
+      .then(function(r){ if(!r.ok) throw new Error("red"); return r.json(); }).then(function(d){ clearTimeout(t); return d.hits || []; }, function(e){ clearTimeout(t); throw e; });
+  }
+  // Palabras sueltas, sin acentos ni plural: "galletas" también encuentra "galleta"
+  function palabras(t){ return limpio(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(function(w){ return w && !/^(de|del|la|las|el|los|con|sin|y|o|a|en|al|sabor|para|and|or|not)$/.test(w); }).map(function(w){ return w.length > 4 ? w.replace(/([^aeiou])es$|s$/, "$1") : w; }); }
+  function porNombre(txt){
+    var w = palabras(txt).slice(0, 6), z = pais(), vi = {}; if(!w.length) return Promise.resolve([]);
+    var q = w.map(function(x){ return x.length > 2 ? x + "*" : x; }), aqui = z ? ' (countries:"en:' + z + '" OR code:' + PRE[z] + "*)" : "";
+    // Con tres palabras o más, también lo que coincide en todas menos una: la gente rara vez escribe el nombre exacto
+    var casi = q.length > 2 ? "(" + q.map(function(_, i){ return "(" + q.filter(function(_, k){ return k !== i; }).join(" ") + ")"; }).join(" OR ") + ")" : "";
+    var L = [[aqui ? q.join(" ") + aqui : "", 1], [q.join(" "), 0], [aqui && casi ? casi + aqui : "", 1]];
+    return Promise.all(L.map(function(x){ return x[0] ? pide(x[0]).then(function(l){ return l.map(function(y){ y.aqui = x[1]; return y; }); }, function(){ return null; }) : []; })).then(function(l){
+      if(!l[1] && !(l[0] || []).length && !(l[2] || []).length) throw new Error("red");
+      return [].concat(l[0] || [], l[1] ? l[1].slice(0, 8) : [], l[2] || [], l[1] ? l[1].slice(8) : []).filter(function(x){
+        var u = x.nutriments || {}, no = x.product_name_es || x.product_name, k = String(no).toLowerCase() + "|" + (x.brands || [])[0] + "|" + (x.quantity || "");
+        if(!no || !(n(u["energy-kcal_100g"]) || n(u["energy-kj_100g"])) || vi[k]) return false; return vi[k] = 1;
+      }).slice(0, 12);
+    });
+  }
+  // Valores típicos por tipo, para lo que no está en ninguna parte. Mediana de los productos de ese tipo en Open Food Facts (diciembre de 2026).
+  // Por 100 g o ml: calorías, proteína, carbohidratos, azúcar, grasa, saturada, sal, fibra; luego procesado (1 a 4) y si es bebida
+  var TIPOS = [
+    ["Galletas de avena","",438,7.5,60.1,18,18,3.8,0.4,6.6,4,0],
+    ["Galletas de chocolate","",494,6.7,62,32,23,12.5,0.5,3.2,4,0],
+    ["Galletas de avena y chocolate","",470,7.3,61,24,20.6,4.6,0.6,5.7,4,0],
+    ["Galletas rellenas de crema","oreo",479,5.9,68,31,20,9.5,0.5,3,4,0],
+    ["Galletas de vainilla","",445,5.3,69.2,25.1,16,6.4,0.5,2.1,4,0],
+    ["Galletas de coco","",479.5,6,61,24.8,23,10.6,0.4,2.7,4,0],
+    ["Galletas saladas","soda cracker ducales ritz saltin",465,7.2,64,6,19.8,2.5,2.2,2.5,4,0],
+    ["Galletas integrales","",449.3,7.7,65.2,16,16.8,3,0.7,5.7,4,0],
+    ["Waffer","wafer oblea",500,5.8,62,37,24,11,0.3,3,4,0],
+    ["Papas fritas de funda","papitas chips snack ruffles lays pringles",500,5.4,59,0.5,26,5,1.5,3.8,4,0],
+    ["Chifles o plátano frito","platanito maduro verde snack",516,2.2,63.6,1,26.7,8,0.4,3.8,3,0],
+    ["Doritos o tortillas de maíz","nachos snack tostito",494,6.5,58.4,3.1,25,3.1,1.2,5,4,0],
+    ["Canguil o palomitas","popcorn snack",458.8,8,53.3,1.1,21,7.5,1.7,8.7,4,0],
+    ["Maní salado","cacahuate snack",615,26,10.9,4.5,50,7.5,0.9,8.2,3,0],
+    ["Frutos secos","almendra nuez nueces pistacho",686,15.2,10,2.6,65,6.1,0,6.5,1,0],
+    ["Chocolate con leche","barra",542,6.9,56,54,32,19.7,0.2,2,4,0],
+    ["Chocolate negro","amargo oscuro cacao",534,7.3,45.5,29,36.5,22,0,9,4,0],
+    ["Barra de cereal","granola avena",391.3,6.5,61.1,23.2,12,4.2,0.4,5.4,4,0],
+    ["Barra de proteína","protein",372,32,35,12.2,12,5,0.6,8.8,4,0],
+    ["Caramelos o gomitas","chupete dulce",332.5,0.5,87,52.5,0.1,0,0.1,0,4,0],
+    ["Pan blanco","molde",255,9.1,46,3.8,3,0.6,1.1,3,4,0],
+    ["Pan integral","",250,10,44.1,3.2,3.1,0.6,1.1,6.6,4,0],
+    ["Tostadas de pan","",388.5,12.5,64.5,4.2,5.9,0.8,1.3,9.2,4,0],
+    ["Pastelito o ponqué","bizcocho torta cake magdalena",403,5.6,50,26.1,22,3.1,0.6,1.9,4,0],
+    ["Avena en hojuelas","",371,12.9,65,0,7,1,0,9.1,1,0],
+    ["Granola","cereal avena",424,10.5,56,13,15.1,2.8,0.2,7.6,4,0],
+    ["Cereal de chocolate","chocapic",437.5,7.7,67,25,14,3.9,0.4,5.8,4,0],
+    ["Cereal azucarado","zucarita",376,3.9,87.6,40,0.8,0.2,0.8,1.7,4,0],
+    ["Yogur natural","yogurt",63,3.7,4.7,4.5,3,2,0.1,0,4,0],
+    ["Yogur de sabores","yogurt frutilla mora durazno fresa",84.6,3.9,12.5,9.7,2,1.1,0.1,0,4,0],
+    ["Yogur griego","yogurt",91.5,7,6,4.7,4,2.4,0.1,0,4,0],
+    ["Leche entera","",63,3.1,4.6,4.6,3.6,2.4,0.1,0,1,0],
+    ["Leche descremada","light",34,3.2,4.8,4.8,0.3,0.2,0.1,0,1,0],
+    ["Leche de sabores","chocolatada chocolate",62.3,3,10,9.5,1.6,1.1,0.2,0,4,0],
+    ["Queso fresco","",213,12.7,3,2.6,15.7,10,0.8,0,3,0],
+    ["Queso mozzarella","",281,21.9,1.4,0.8,21,13,1.1,0,3,0],
+    ["Mantequilla","",739.8,0.6,0.6,0.6,82,53.5,0.2,0,2,0],
+    ["Helado","",221,2.9,26,23,10.6,8.2,0.2,0.5,4,0],
+    ["Gaseosa","cola refresco soda coca pepsi sprite fanta fioravanti",30,0,7.9,7.5,0,0,0,0,4,1],
+    ["Gaseosa sin azúcar","cola zero light refresco",0.2,0,0,0,0,0,0,0,4,1],
+    ["Jugo de cartón","nectar naranja durazno jugo",46.7,0.1,11.1,10.9,0,0,0,0.1,4,1],
+    ["Té helado","te ice tea nestea fuze lipton",20,0,4.9,4.8,0,0,0,0,4,1],
+    ["Bebida energizante","energetica energy redbull monster volt energizer",46.6,0,11,11,0,0,0.2,0,4,1],
+    ["Bebida hidratante","isotonica deportiva gatorade powerade sporade electrolit",24,0,6,6,0,0,0.1,0,4,1],
+    ["Atún en agua","",100.4,22,0,0,0.6,0.2,0.7,0,3,0],
+    ["Atún en aceite","",200.5,24,0,0,12,1.6,1.2,0,3,0],
+    ["Sardina en salsa de tomate","",177,17,1.1,0.3,11,2.6,1,0,3,0],
+    ["Jamón","",107.2,18,2.5,0.6,3,1,2,0,4,0],
+    ["Salchichas","",221,13,2.1,0.5,16,6,2,0.4,4,0],
+    ["Mortadela","",260,11,5,1,21,8,2.1,0,4,0],
+    ["Mayonesa","",608,0.8,2.5,1.4,66,7.5,1.1,0,4,0],
+    ["Kétchup","salsa tomate",100,1.3,22,19,0.2,0,2.1,0.8,4,0],
+    ["Mermelada","",200,0.5,48.4,42,0,0,0,1.1,4,0],
+    ["Crema de avellana y cacao","untar chocolate nutella",546,4.2,57,56,33,6.9,0.1,2.9,4,0],
+    ["Mantequilla de maní","crema cacahuate",597,24.4,16.7,5.2,49,7.7,0.3,6.7,1,0],
+    ["Fideos","tallarin espagueti pasta",349,12,70,2.9,1.5,0.3,0,3,1,0],
+    ["Arroz","",346,7.8,71,0.5,2.5,0.5,0,3.7,1,0],
+    ["Lenteja o fréjol seco","frijol menestra",333,21.4,56.7,2.2,1.2,0,0,14.9,1,0],
+    ["Proteína en polvo","whey",378,73,8,3.6,5.8,1.5,0.9,2.5,4,0]
+  ];
+  var CERO = /\b(zero|cero|light|diet|sin azucar|no sugar|sugar free|zero sugar)\b/;
+  function simple(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(new RegExp(CERO.source, "g"), " "); }
+  // "Naranja" sola puede ser un caramelo: una fruta no basta para decir que es bebida
+  function bebidaDe(t){ var l = puntos(simple(t).replace(/\b(naranja|durazno|limon|mango|manzana)\b/g, " "))[0], x = l && TIPOS[l[1]]; return x && x[11] ? x : null; }
+  function puntos(txt){
+    var w = palabras(txt).filter(function(x){ return x.length > 1; }); if(!w.length) return [];
+    return TIPOS.map(function(t, i){
+      var a = palabras(t[0]), b = palabras(t[1]), s = 0;
+      w.forEach(function(x){ var h = function(y){ return y === x || (x.length > 3 && y.indexOf(x) === 0); }; if(a.some(h)) s += a.findIndex(h) ? 2 : 3; else if(b.some(h)) s += 1.5; });
+      return [s - (s ? a.length*.1 : 0), i];
+    }).filter(function(x){ return x[0] > 1; }).sort(function(x, y){ return y[0] - x[0]; });
+  }
+  function tipos(txt){ return puntos(txt).slice(0, 3).map(function(x){ return TIPOS[x[1]]; }); }
+  // Está registrado pero sin tabla nutricional: si el nombre dice claramente qué es, sale el puntaje típico con su nombre y su foto. Si hay duda, se pregunta
+  function completa(p){
+    var t = p.nombre + " " + p.marca, l = puntos(simple(t)); if(!l.length || (l[1] && l[0][0] - l[1][0] < .5)) return null;
+    var x = TIPOS[l[0][1]]; if(x[11] && !bebidaDe(t)) return null; if(x[11] && CERO.test(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) x = TIPOS.filter(function(y){ return y[0] === "Gaseosa sin azúcar"; })[0];
+    return Object.assign(deTipo(x, p.codigo), { nombre:p.nombre, marca:p.marca, foto:p.foto, ing:p.ing, aler:p.aler, porcion:p.porcion || deTipo(x, "").porcion, tipo:x[0] === "Gaseosa sin azúcar" ? "Bebida sin azúcar" : x[0] });
+  }
+  function deTipo(t, c){ return { codigo:c, nombre:t[0], marca:"Valor típico", foto:"", kcal:t[2], prot:t[3], carb:t[4], azucar:t[5], gras:t[6], sat:t[7], sal:t[8], fibra:t[9], porcion:/^(Yogur|Leche)/.test(t[0]) ? 200 : /^(Atún|Sardina|Helado)/.test(t[0]) ? 80 : /^(Fideos|Arroz|Lenteja)/.test(t[0]) ? 60 : /^(Mayonesa|Kétchup|Mantequilla$|Mermelada)/.test(t[0]) ? 15 : 0, cero:t[2] < 1, nova:t[10], bebida:!!t[11], ing:"", aler:[], cat:"", apro:1 }; }
   // Lo que la persona dijo que no come, buscado en los ingredientes y alérgenos
   var ALE = { leche:"milk", queso:"milk", yogur:"milk", huevo:"eggs", mani:"peanuts", pescado:"fish", atun:"fish", camaron:"crustaceans", tofu:"soybeans", pan:"gluten", avena:"gluten" };
   function choca(p){
@@ -142,7 +253,7 @@
     var viva = true, st = null, rep = "", wasm = false;
     function para(){ viva = false; if(st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; }
     var h = window.IOS.hoja("<div class='es-v'><video playsinline muted autoplay></video><i></i><button id='es-l' aria-pressed='false' aria-label='Linterna' hidden><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.900' stroke-linejoin='round' aria-hidden='true'><path d='M13 2 5 13.500h6L10 22l9-12.500h-6.500z'/></svg></button></div><p class='es-m' id='es-m' role='status'>Muéstrale las barras del producto</p>" +
-      "<div class='es-ot'><button id='es-f'>Usar una foto</button><button id='es-n'>Escribir el número</button></div><input type='file' accept='image/*' id='es-i' hidden>", { titulo:"Escanear", alta:true, alCerrar:para });
+      "<div class='es-ot'><button id='es-f'>Usar una foto</button><button id='es-n'>Escribir el número</button><button id='es-s'>Buscar por nombre</button></div><input type='file' accept='image/*' id='es-i' hidden>", { titulo:"Escanear", alta:true, alCerrar:para });
     var caja = h.cuerpo.querySelector(".es-v"), v = h.cuerpo.querySelector("video"), m = h.cuerpo.querySelector("#es-m"), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently:true });
     prepara().then(function(){ wasm = true; }, function(){});
     // Se ve el "ya lo tengo" y el producto entra de una; la búsqueda empieza en ese mismo instante
@@ -184,6 +295,7 @@
         }
         prueba(0); }; im.src = u; };
     h.cuerpo.querySelector("#es-n").onclick = function(){ para(); numero(h); };
+    h.cuerpo.querySelector("#es-s").onclick = function(){ para(); nombre(h, ""); };
   }
   function numero(h){
     h.poner("<h1>Escribe el número</h1><p class='sub'>Está debajo de las barras. Son 8, 12 o 13 cifras.</p><label class='mt-c' style='margin:0 16px'><input class='es-in' id='es-c' inputmode='numeric' autocomplete='off' maxlength='13' aria-label='Número del código'></label><p class='gl-n' id='es-e' role='alert' style='padding:8px 22px'></p>", "<button class='bt'>Buscar</button>");
@@ -194,17 +306,49 @@
     h.poner("<div class='es-b'></div><h1 role='status'>Buscando el producto</h1><p class='sub'>" + c + "</p>", "");
     (ya || busca(c)).then(function(p){
       if(p && p.nombre && (p.kcal || p.cero)) return ficha(h, p);
-      etiqueta(h, c, p);
+      var a = p && p.nombre && completa(p); if(a) return ficha(h, a);
+      nombre(h, c, p);
     }, function(){ h.poner("<h1>Sin conexión</h1><p class='sub'>No pude buscar el producto. Revisa tu internet.</p>", "<button class='bt'>Intentar de nuevo</button>"); h.pie.firstChild.onclick = function(){ muestra(h, c); }; });
   }
+  // No salió por código: se busca por nombre y queda unido a ese código para la próxima
+  function nombre(h, c, p){
+    var t = 0, vez = 0;
+    h.poner("<h1>" + (c ? "Búscalo por su nombre" : "Buscar producto") + "</h1><p class='sub'>" + (c ? "Ese código aún no está registrado, pero el producto puede estar." : "Escribe la marca y qué es.") + "</p><div class='es-bu'><input class='es-in' id='es-bq' type='search' enterkeyhint='search' autocomplete='off' maxlength='60' placeholder='Marca y producto' aria-label='Marca y producto' value='" + E(p && p.nombre || "") + "'></div><p class='gl-n' id='es-be' role='status' style='padding:0 22px'></p><div id='es-bl'></div><div id='es-bt'></div>", "<button class='bt g'>No está: copiar la etiqueta</button>");
+    var i = h.cuerpo.querySelector("#es-bq"), e = h.cuerpo.querySelector("#es-be"), l = h.cuerpo.querySelector("#es-bl"), bt = h.cuerpo.querySelector("#es-bt"), hay = [], ts = [];
+    // Debajo de los resultados: el puntaje típico de ese tipo, para no irse con las manos vacías
+    function parecidos(q){
+      ts = tipos(q); bt.innerHTML = ts.length ? "<section class='gl'><div class='gl-t'>¿No está el tuyo?</div><div class='gl-c'>" + ts.map(function(x, k){ var N = puntaje(deTipo(x, "")); return "<button class='gl-f es-bf' data-t='" + k + "'><i class='es-tn'>" + N + "</i><span class='gl-x'><b>" + E(x[0]) + "</b><small>Puntaje aproximado</small></span></button>"; }).join("") + "</div></section>" : "";
+    }
+    bt.onclick = function(v){ var b = v.target.closest("[data-t]"), x = b && ts[b.dataset.t]; if(!x) return; vez++; var r = deTipo(x, c || "tipo-" + x[0]); if(c) guarda(c, r); ficha(h, r); };
+    function ir(){
+      clearTimeout(t); var q = i.value.trim(), yo = ++vez; if(q.length < 3){ l.innerHTML = bt.innerHTML = ""; e.textContent = ""; return; } e.textContent = "Buscando…"; parecidos(q);
+      porNombre(q).then(function(r){
+        if(yo !== vez || !l.isConnected) return; hay = r; e.textContent = r.length ? "Toca el que sea igual al tuyo." : ts.length ? "No encontré ese producto, pero te doy un puntaje aproximado." : "No encontré nada. Prueba con qué es: galletas, yogur, jugo…";
+        l.innerHTML = r.length ? "<section class='gl'><div class='gl-c'>" + r.map(function(x, k){ return "<button class='gl-f es-bf' data-k='" + k + "'>" + (/^https:\/\/images\.openfoodfacts\.org\//.test(x.image_front_small_url || "") ? "<img alt='' loading='lazy' src='" + E(x.image_front_small_url) + "'>" : "<i></i>") + "<span class='gl-x'><b>" + E(limpio(x.product_name_es || x.product_name).slice(0, 80)) + "</b><small>" + E([String((x.brands || [])[0] || "").replace(/^\w+:/, ""), x.quantity, x.aqui ? "En tu país" : ""].filter(Boolean).join(" · ")) + "</small></span></button>"; }).join("") + "</div></section>" : "";
+      }, function(){ if(yo === vez && l.isConnected){ l.innerHTML = ""; e.textContent = "No pude buscar. Revisa tu internet e intenta otra vez."; } });
+    }
+    i.oninput = function(){ clearTimeout(t); t = setTimeout(ir, 450); }; i.onkeydown = function(v){ if(v.key === "Enter"){ i.blur(); ir(); } };
+    l.onclick = function(v){
+      var b = v.target.closest("[data-k]"), x = b && hay[b.dataset.k]; if(!x) return; vez++; e.textContent = "Abriendo…";
+      busca(String(x.code)).then(function(r){
+        if(!l.isConnected) return; if(!r || !r.nombre || !(r.kcal || r.cero)){ e.textContent = "A ese le faltan datos. Elige otro o copia la etiqueta."; return; }
+        if(c){ r = Object.assign({}, r, { codigo:c, fuente:r.fuente || r.codigo, eleg:1 }); guarda(c, r); } ficha(h, r);
+      }, function(){ if(l.isConnected) e.textContent = "No pude abrirlo. Revisa tu internet."; });
+    };
+    h.pie.firstChild.onclick = function(){ vez++; etiqueta(h, c || "sin-" + Date.now(), p || { nombre:i.value.trim() }); };
+    if(i.value) ir(); else i.focus();
+  }
+  function guarda(c, r){ var l = mios(), ks = Object.keys(l); if(ks.length > 150) delete l[ks[0]]; l[c] = r; window.db.setDato(window.ALUMNO_ID, "productos", l); }
   function ficha(h, p){
     var a = window.db.getAlumnoPorId(window.ALUMNO_ID) || {}, pl = window.db.getPlanPorId(a.plan_alimentacion_id), dia = pl && +pl.calorias_objetivo || 0, N = puntaje(p), g = Math.round(p.porcion >= 5 && p.porcion <= 500 ? p.porcion : p.bebida ? 250 : 30), u = p.bebida ? "ml" : "g", col = N >= 6 ? "b" : N >= 4 ? "m" : "x", ch = choca(p), inc = !p.mio && p.falta && p.falta.length;
     h.poner("<div class='es-t'>" + (p.foto ? "<img alt='' src='" + E(p.foto) + "'>" : "") + "<div><h1>" + E(p.nombre) + "</h1><p>" + E(p.marca) + "</p></div></div>" +
       "<div class='es-p " + col + "'><div class='es-n' aria-label='Puntaje " + N + " de 10'><b>" + N + "</b><span>de 10</span></div><div><strong>" + dice(N) + "</strong><div class='es-r' aria-hidden='true'>" + Array.apply(0, Array(10)).map(function(_, i){ return "<i" + (i < N ? " class='si' style='animation-delay:" + i*45 + "ms'" : "") + "></i>"; }).join("") + "</div></div></div>" +
       ch.map(function(c){ return "<p class='es-a'>" + (c[1] ? "<b>Cuidado: puede tener " + E(c[0]) + ".</b> Dijiste que te hace daño. Lee la etiqueta antes de comerlo." : "<b>Tiene " + E(c[0]) + ".</b> Dijiste que no te gusta.") + "</p>"; }).join("") +
+      (p.eleg ? "<p class='es-el'>Lo elegiste por su nombre. Compáralo con tu etiqueta, puede cambiar un poco. <button class='es-l' id='es-otro'>No es este</button></p>" : "") +
+      (p.apro ? "<p class='es-el'><b>Es un aproximado.</b> " + (p.tipo ? "Nadie ha registrado la tabla de este producto. Usé valores típicos de: " + E(p.tipo.toLowerCase()) + ". " : "Son los valores típicos de este tipo de producto, no los del tuyo. ") + "No puedo revisar tus alergias: lee los ingredientes. <button class='es-l' id='es-ex'>Copiar mi etiqueta para el exacto</button><button class='es-l' id='es-otro'>Buscar otro</button></p>" : "") +
       "<section class='gl'><div class='gl-t'>Por qué ese puntaje</div><div class='gl-c'>" + porque(p).map(function(l){ return "<div class='gl-f sin'><i class='es-o " + "xbm"[l[0]] + "'></i><span class='gl-x'>" + l[1] + "</span><span class='gl-v'>" + (l[2] == null ? "" : f1(l[2]) + " g") + "</span></div>"; }).join("") + "</div><div class='gl-n'>Cantidades por 100 " + u + "." + (inc ? " Faltan algunos datos de este producto, así que el puntaje es aproximado." : "") + "</div></section>" +
       "<section class='gl'><div class='gl-t'>Cuánto vas a comer</div><div class='gl-c es-q'><button data-d='-1' aria-label='Menos'>−</button><b id='es-g' aria-live='polite'></b><button data-d='1' aria-label='Más'>+</button></div><div class='gl-n' id='es-d'></div></section><div class='fk' id='es-k'></div>" +
-      "<p class='gl-n' style='padding:0 22px'>" + (p.mio ? "Datos que copiaste de la etiqueta." : "Datos de <a href='https://world.openfoodfacts.org/product/" + p.codigo + "' target='_blank' rel='noopener'>Open Food Facts</a>, los sube la gente y pueden tener errores.") + " El puntaje es una guía, no un consejo médico. <button class='es-l' id='es-ed'>Corregir datos</button></p>", "<button class='bt'>Agregar a mi día</button>");
+      "<p class='gl-n' style='padding:0 22px'>" + (p.mio ? "Datos que copiaste de la etiqueta." : p.apro ? "Calculado con productos parecidos de <a href='https://world.openfoodfacts.org' target='_blank' rel='noopener'>Open Food Facts</a>." : "Datos de <a href='https://world.openfoodfacts.org/product/" + (p.fuente || p.codigo) + "' target='_blank' rel='noopener'>Open Food Facts</a>, los sube la gente y pueden tener errores.") + " El puntaje es una guía, no un consejo médico. <button class='es-l' id='es-ed'" + (p.apro ? " hidden" : "") + ">Corregir datos</button></p>", "<button class='bt'>Agregar a mi día</button>");
     function v(k){ return Math.round(p[k]*g/100); }
     function pinta(){
       var pc = dia ? Math.round(p.kcal*g/dia) : 0; h.cuerpo.querySelector("#es-g").textContent = g + " " + u;
@@ -213,17 +357,19 @@
     }
     pinta();
     h.cuerpo.querySelector(".es-q").onclick = function(e){ var b = e.target.closest("[data-d]"); if(!b) return; var s = p.bebida ? 50 : g >= 100 && (b.dataset.d > 0 || g > 100) ? 25 : 10; g = Math.max(p.bebida ? 50 : 5, Math.min(1000, g + b.dataset.d*s)); pinta(); };
+    var ot = h.cuerpo.querySelector("#es-otro"); if(ot) ot.onclick = function(){ var l = mios(); delete l[p.codigo]; window.db.setDato(window.ALUMNO_ID, "productos", l); nombre(h, p.codigo); };
+    var ex = h.cuerpo.querySelector("#es-ex"); if(ex) ex.onclick = function(){ etiqueta(h, /^tipo-/.test(p.codigo) ? "sin-" + Date.now() : p.codigo, { nombre:p.tipo ? p.nombre : "", marca:p.tipo ? p.marca : "", foto:p.foto, bebida:p.bebida }); };
     h.cuerpo.querySelector("#es-ed").onclick = function(){ etiqueta(h, p.codigo, p, true); };
     h.pie.firstChild.onclick = function(){
       var id = window.ALUMNO_ID, f = window.db.fechaHoy(), d = window.db.getNutricion(id, f); d.extras = d.extras || [];
-      d.extras.push({ nombre:E(p.nombre) + " (" + g + " " + u + ")", calorias:v("kcal"), proteina:v("prot"), carbos:v("carb"), grasas:v("gras") });
+      d.extras.push({ nombre:E(p.nombre) + (p.apro ? ", aproximado" : "") + " (" + g + " " + u + ")", calorias:v("kcal"), proteina:v("prot"), carbos:v("carb"), grasas:v("gras") });
       window.db.saveNutricion(id, f, d); h.cerrar(); window.irAPagina("nutricion"); window.mostrarToast("Agregado: " + v("kcal") + " kcal");
     };
   }
   // No está en la base, o le faltan datos: se copia la etiqueta una vez y queda guardado
   function etiqueta(h, c, p, corrige){
     var k0 = p && p.kcal ? 1 : 0, C = [["porcion","Tamaño de la porción (g o ml)",100],["kcal","Calorías",p&&p.kcal],["gras","Grasa total (g)",p&&p.gras],["sat","Grasa saturada (g)",p&&p.sat],["carb","Carbohidratos (g)",p&&p.carb],["azucar","Azúcares (g)",p&&p.azucar],["fibra","Fibra (g)",p&&p.fibra],["prot","Proteína (g)",p&&p.prot],["sodio","Sodio (mg)",p&&p.sal*400]];
-    h.poner("<h1>" + (corrige ? "Corrige los datos" : p && p.nombre ? "Le faltan datos" : "Aún no está en la lista") + "</h1><p class='sub'>Copia la tabla de la etiqueta. Lo guardo para la próxima vez.</p><div class='es-f'><label class='mt-c'><small>Nombre</small><input class='es-in' data-c='nombre' maxlength='80' value='" + E(p && p.nombre || "") + "'></label>" +
+    h.poner("<h1>" + (corrige ? "Corrige los datos" : p && p.codigo ? "Le faltan datos" : "Copia la etiqueta") + "</h1><p class='sub'>Está en la tabla de información nutricional. Lo guardo para la próxima vez.</p><div class='es-f'><label class='mt-c'><small>Nombre</small><input class='es-in' data-c='nombre' maxlength='80' value='" + E(p && p.nombre || "") + "'></label>" +
       C.map(function(x){ return "<label class='mt-c'><small>" + x[1] + "</small><input class='es-in' data-c='" + x[0] + "' inputmode='decimal' value='" + (x[2] && (k0 || x[0] === "porcion") ? f1(x[2]) : "") + "'></label>"; }).join("") +
       "<label class='es-z'><input type='checkbox' data-c='bebida'" + (p && p.bebida ? " checked" : "") + "> Es una bebida</label></div><p class='gl-n' id='es-e' role='alert' style='padding:0 22px'></p>", "<button class='bt'>Ver su puntaje</button>");
     h.pie.firstChild.onclick = function(){
@@ -233,10 +379,10 @@
       var k = 100/o.porcion, r = { codigo:c, nombre:o.nombre, marca:p && p.marca || "", foto:p && p.foto || "", porcion:corrige && p.porcion || o.porcion, bebida:o.bebida, nova:p && p.nova || 0, ing:p && p.ing || "", aler:p && p.aler || [], cat:p && p.cat || "", mio:1, cero:!o.kcal };
       ["kcal","gras","sat","carb","azucar","fibra","prot"].forEach(function(z){ r[z] = o[z]*k; }); r.sal = o.sodio*k/400;
       if(r.kcal > 905 || r.gras + r.carb + r.prot > 105 || r.azucar > r.carb + 1 || r.sat > r.gras + 1){ e.textContent = "Algo no cuadra. Revisa la porción y los números."; return; }
-      var l = mios(), ks = Object.keys(l); if(ks.length > 150) delete l[ks[0]]; l[c] = r; window.db.setDato(window.ALUMNO_ID, "productos", l); ficha(h, r);
+      guarda(c, r); ficha(h, r);
     };
   }
-  window.Escaner = { abrir:abrir, puntaje:puntaje, letra:letra, arma:arma, leerImagen:leerImagen, prepara:prepara, leerCon:leerCon, vista:vista, MODOS:MODOS, valido:valido, muestra:muestra };
+  window.Escaner = { abrir:abrir, puntaje:puntaje, letra:letra, arma:arma, leerImagen:leerImagen, prepara:prepara, leerCon:leerCon, vista:vista, MODOS:MODOS, valido:valido, muestra:muestra, tipos:tipos, completa:completa, deTipo:deTipo, TIPOS:TIPOS };
   // El lector se baja apenas se toca el botón, y antes si ya está en Nutrición
   document.addEventListener("click", function(e){ if(e.target.closest && e.target.closest("[data-escaner]")) abrir(); });
 })();
